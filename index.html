@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="claro">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Cofre 317 — Desafio dos 317 depósitos</title>
+<meta name="description" content="Guarde um pouquinho de cada vez: pinte os 317 quadradinhos, de R$ 0,10 a R$ 126,50, e junte R$ 20.066,10 no seu ritmo. Seus dados ficam só no seu aparelho." />
+<meta name="theme-color" content="#0b5d3b" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="Cofre 317" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div id="offline-bar" class="offline-bar" hidden role="status">
+  Você está sem internet. Tudo continua funcionando: seus dados ficam neste aparelho.
+</div>
+<div id="update-bar" class="update-bar" hidden role="status">
+  <span>Tem uma versão nova do Cofre 317.</span>
+  <button type="button" id="update-btn" class="btn btn-small btn-gold">Atualizar agora</button>
+</div>
+
+<!-- ============ Ativação ============ -->
+<section id="lock-screen" class="lock-screen">
+  <div class="lock-card">
+    <img class="lock-icon" src="icon.svg" alt="" width="96" height="96" />
+    <h1>Cofre 317</h1>
+    <p class="lock-sub">O desafio dos 317 depósitos: de <strong>R$ 0,10</strong> a
+      <strong>R$ 126,50</strong>, pintando quadradinhos na ordem que você quiser,
+      até juntar <strong>R$ 20.066,10</strong>.</p>
+
+    <form id="activate-form" novalidate>
+      <label for="code-input">Seu código de ativação</label>
+      <input id="code-input" name="code" type="text" inputmode="text"
+             autocomplete="off" autocapitalize="characters" spellcheck="false"
+             placeholder="COFR-XXXX-XXXX-XXXX" maxlength="19" aria-describedby="code-error" />
+      <p id="code-error" class="field-error" role="alert"></p>
+      <p id="activate-status" class="field-status" role="status" aria-live="polite" hidden></p>
+      <button id="activate-btn" class="btn btn-primary btn-block" type="submit">
+        <span id="activate-btn-text">Ativar e começar</span>
+      </button>
+    </form>
+
+    <ul class="lock-points">
+      <li><strong>36 meses de acesso</strong> em <strong>2 aparelhos</strong> (celular + computador).</li>
+      <li>Funciona <strong>sem internet</strong> depois da ativação.</li>
+      <li>Seus dados ficam <strong>só no seu aparelho</strong>.</li>
+    </ul>
+    <p class="lock-note">Importante: o Cofre 317 é um <strong>controle de depósitos</strong>.
+      O dinheiro não fica no aplicativo — você guarda onde preferir (caixinha do banco,
+      CDB, poupança, conta ou dinheiro vivo) e pinta o quadradinho aqui. Não é
+      investimento e não promete rendimento.</p>
+  </div>
+</section>
+
+<!-- ============ Aplicativo ============ -->
+<div id="app" hidden>
+  <header class="app-header">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="40" height="40" />
+      <div>
+        <strong>Cofre 317</strong>
+        <span id="header-license" class="header-license"></span>
+      </div>
+    </div>
+    <button type="button" id="install-btn-header" class="btn btn-small btn-outline" hidden>Instalar</button>
+  </header>
+
+  <main id="main">
+    <section id="view-inicio" class="view" aria-label="Início"></section>
+    <section id="view-tabela" class="view" aria-label="Tabela de quadradinhos" hidden></section>
+    <section id="view-historico" class="view" aria-label="Histórico de depósitos" hidden></section>
+    <section id="view-ajustes" class="view" aria-label="Ajustes" hidden></section>
+  </main>
+
+  <nav id="bottom-nav" class="bottom-nav" aria-label="Navegação principal">
+    <button type="button" data-view="inicio" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 8h-3v9h-4v-6H10v6H6v-9H3z"/></svg>
+      <span>Início</span>
+    </button>
+    <button type="button" data-view="tabela" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+      <span>Tabela</span>
+    </button>
+    <button type="button" data-view="historico" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.3 4H3.5L6 5.5 8.5 9H6.4A5.5 5.5 0 1 0 12 6.5zm-1 3h2v5l4 2-1 1.7-5-2.7z"/></svg>
+      <span>Histórico</span>
+    </button>
+    <button type="button" data-view="ajustes" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4a9 9 0 0 1-.1 1.2l2 1.6-2 3.4-2.4-1a9 9 0 0 1-2 1.2L16 21h-4l-.5-2.6a9 9 0 0 1-2-1.2l-2.4 1-2-3.4 2-1.6A9 9 0 0 1 3 12a9 9 0 0 1 .1-1.2l-2-1.6 2-3.4 2.4 1a9 9 0 0 1 2-1.2L8 3h4l.5 2.6a9 9 0 0 1 2 1.2l2.4-1 2 3.4-2 1.6c.06.4.1.8.1 1.2z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Modal genérico -->
+<div id="modal-backdrop" class="modal-backdrop" hidden>
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 id="modal-title"></h2>
+      <button type="button" id="modal-close" class="icon-btn" aria-label="Fechar">✕</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- Área de impressão (tabela A4) -->
+<div id="print-area" aria-hidden="true"></div>
+
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#07402a"/>
+  <circle cx="256" cy="226" r="260" fill="#0b5d3b"/>
+  <circle cx="256" cy="200" r="118" fill="#c9971c"/>
+  <circle cx="256" cy="200" r="107" fill="#e9b93c"/>
+  <circle cx="256" cy="200" r="92" fill="none" stroke="#c9971c" stroke-width="5"/>
+  <text x="256" y="205" text-anchor="middle" font-family="system-ui, sans-serif" font-size="92" font-weight="800" fill="#07402a">317</text>
+  <text x="256" y="250" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" font-weight="700" fill="#07402a">depósitos</text>
+  <g>
+    <rect x="68" y="360" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="115" y="360" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="162" y="360" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="209" y="360" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="256" y="360" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="303" y="360" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="350" y="360" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="397" y="360" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="68" y="407" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="115" y="407" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="162" y="407" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="209" y="407" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="256" y="407" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="303" y="407" width="39" height="39" rx="10" fill="#e9b93c"/>
+    <rect x="350" y="407" width="39" height="39" rx="10" fill="#e3f2e9"/>
+    <rect x="397" y="407" width="39" height="39" rx="10" fill="#e3f2e9"/>
+  </g>
+  <g stroke="#07402a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 380l7 7 12-14"/><path d="M125 380l7 7 12-14"/><path d="M172 380l7 7 12-14"/>
+    <path d="M266 380l7 7 12-14"/><path d="M360 380l7 7 12-14"/>
+    <path d="M78 427l7 7 12-14"/><path d="M219 427l7 7 12-14"/><path d="M313 427l7 7 12-14"/>
+  </g>
+</svg>

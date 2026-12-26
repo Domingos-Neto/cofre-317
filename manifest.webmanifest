@@ -1,0 +1,26 @@
+{
+  "background_color": "#f7f5ee",
+  "description": "Desafio dos 317 depósitos: pinte quadradinhos de R$ 0,10 a R$ 126,50 e junte R$ 20.066,10 no seu ritmo. Dados só no seu aparelho.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "lang": "pt-BR",
+  "name": "Cofre 317",
+  "orientation": "portrait",
+  "scope": ".",
+  "short_name": "Cofre 317",
+  "start_url": ".",
+  "theme_color": "#0b5d3b"
+}
