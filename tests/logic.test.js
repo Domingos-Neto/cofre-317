@@ -392,3 +392,148 @@ test("backup com conta inválida ou vínculo quebrado é saneado", () => {
   assert.equal(dep.accountId, null); // vínculo quebrado cai
   assert.equal(dep.accountName, "Conta antiga"); // registro fica
 });
+
+/* ---------- v1.2.0: marcar/desmarcar vários de uma vez ---------- */
+
+test("lote: resumo separa pendentes e pintados com somas (seleção mista)", () => {
+  let ch = L.defaultChallenge("2026-12-27");
+  ch = L.applyDeposit(ch, 1, { date: "2026-12-27", place: "Conta", note: "" }); // R$ 0,50
+  ch = L.applyDeposit(ch, 2, { date: "2026-12-27", place: "Conta", note: "" }); // R$ 0,90
+  const summary = L.selectionSummary(ch, [0, 1, 2, 3, 3, 999, -1]);
+  assert.deepEqual(summary.pending, [0, 3]);
+  assert.deepEqual(summary.done, [1, 2]);
+  assert.equal(summary.pendingCents, 10 + 130);
+  assert.equal(summary.doneCents, 50 + 90);
+  assert.equal(summary.totalCount, 4); // duplicado e inválidos fora
+  assert.equal(summary.totalCents, 280);
+});
+
+test("lote: guardar vários de uma vez com conta, sem sobrescrever pintados", () => {
+  let ch = L.defaultChallenge("2026-12-27");
+  ch = L.applyDeposit(ch, 1, { date: "2026-12-20", place: "CDB", note: "antigo" });
+  const result = L.applyDepositsBatch(ch, [0, 1, 2, 10], {
+    date: "2026-12-27", place: "Caixinha", note: "lote",
+    accountId: "conta-1", accountName: "Caixinha"
+  });
+  assert.deepEqual(result.applied, [0, 2, 10]);
+  assert.deepEqual(result.skipped, [1]);
+  assert.equal(result.totalCents, 10 + 90 + 410);
+  const stats = L.challengeStats(result.challenge);
+  assert.equal(stats.doneCount, 4);
+  assert.equal(stats.savedCents, 50 + 510);
+  const history = L.depositList(result.challenge);
+  assert.equal(history.length, 4);
+  const antigo = history.find((d) => d.index === 1);
+  assert.equal(antigo.date, "2026-12-20"); // pintado não foi sobrescrito
+  assert.equal(antigo.note, "antigo");
+  for (const idx of [0, 2, 10]) {
+    const dep = history.find((d) => d.index === idx);
+    assert.equal(dep.accountId, "conta-1");
+    assert.equal(dep.accountName, "Caixinha");
+    assert.equal(dep.note, "lote");
+  }
+  // total por conta recalcula certo depois do lote
+  const accounts = L.addAccount([], { name: "Caixinha", type: "Caixinha" }, "conta-1").accounts;
+  const totals = L.accountTotals([result.challenge], accounts);
+  assert.deepEqual(totals.byAccount["conta-1"], { count: 3, totalCents: 510 });
+  assert.deepEqual(totals.unlinked, { count: 1, totalCents: 50 });
+  // original intacto
+  assert.equal(L.challengeStats(ch).doneCount, 1);
+});
+
+test("lote: desmarcar vários e desfazer restaura exatamente", () => {
+  let ch = L.defaultChallenge("2026-12-27");
+  ch = L.applyDeposit(ch, 0, { date: "2026-12-25", place: "Caixinha", note: "a", accountId: "c1", accountName: "Caixinha" });
+  ch = L.applyDeposit(ch, 5, { date: "2026-12-26", place: "CDB", note: "b" });
+  ch = L.applyDeposit(ch, 9, { date: "2026-12-27", place: "Conta", note: "" });
+  const result = L.removeDepositsBatch(ch, [0, 5, 7]); // 7 está pendente: ignorado
+  assert.deepEqual(result.skipped, [7]);
+  assert.equal(result.removed.length, 2);
+  assert.equal(result.totalCents, 10 + 210);
+  let stats = L.challengeStats(result.challenge);
+  assert.equal(stats.doneCount, 1);
+  assert.equal(stats.savedCents, 370);
+  assert.equal(L.depositList(result.challenge).length, 1);
+  // desfazer: volta tudo, com conta e observação originais
+  const restored = L.restoreDeposits(result.challenge, result.removed);
+  stats = L.challengeStats(restored);
+  assert.equal(stats.doneCount, 3);
+  assert.equal(stats.savedCents, 10 + 210 + 370);
+  const dep0 = L.depositList(restored).find((d) => d.index === 0);
+  assert.equal(dep0.accountId, "c1");
+  assert.equal(dep0.note, "a");
+  assert.equal(dep0.date, "2026-12-25");
+});
+
+test("lote: selecionar visíveis respeita status, faixa e busca", () => {
+  let ch = L.defaultChallenge("2026-12-27");
+  ch = L.applyDeposit(ch, 0, { date: "2026-12-27", place: "Conta", note: "" });
+  ch = L.applyDeposit(ch, 1, { date: "2026-12-27", place: "Conta", note: "" });
+  assert.equal(L.visibleSquares(ch, { status: "todos", band: "todas", search: "" }).length, 317);
+  assert.equal(L.visibleSquares(ch, { status: "pendentes", band: "todas", search: "" }).length, 315);
+  assert.deepEqual(L.visibleSquares(ch, { status: "concluidos", band: "todas", search: "" }), [0, 1]);
+  const bands = L.valueBands(ch);
+  const band0 = L.visibleSquares(ch, { status: "todos", band: "0", search: "" });
+  assert.ok(band0.length > 0);
+  for (const idx of band0) {
+    assert.equal(L.bandIndexFor(bands, L.challengeValues(ch)[idx]), 0);
+  }
+  assert.deepEqual(
+    L.visibleSquares(ch, { status: "todos", band: "todas", search: "126,50" }), [316]);
+  // lote grande: 150 quadradinhos de uma vez
+  const many = Array.from({ length: 150 }, (_, i) => i + 2);
+  const result = L.applyDepositsBatch(ch, many, { date: "2026-12-27", place: "Conta", note: "" });
+  assert.equal(result.applied.length, 150);
+  assert.equal(L.challengeStats(result.challenge).doneCount, 152);
+  const cleared = L.removeDepositsBatch(result.challenge, many);
+  assert.equal(L.challengeStats(cleared.challenge).doneCount, 2);
+});
+
+/* ---------- v1.2.0: cores do desafio ---------- */
+
+test("cores: paleta ampla, normalização e contraste do texto", () => {
+  assert.ok(L.CHALLENGE_COLORS.length >= 10);
+  const hexes = L.CHALLENGE_COLORS.map((c) => c.hex);
+  assert.equal(new Set(hexes).size, hexes.length, "cores distintas");
+  for (const c of L.CHALLENGE_COLORS) {
+    assert.match(c.hex, /^#[0-9a-f]{6}$/);
+    assert.ok(c.name.length > 0);
+  }
+  assert.equal(L.normalizeColor("#ABC"), "#aabbcc");
+  assert.equal(L.normalizeColor("#C2185B"), "#c2185b");
+  assert.equal(L.normalizeColor("vermelho"), "#0b5d3b"); // inválida: padrão
+  assert.equal(L.normalizeColor(""), "#0b5d3b");
+  assert.equal(L.normalizeColor(null), "#0b5d3b");
+  assert.equal(L.contrastTextColor("#0b5d3b"), "#ffffff"); // verde escuro: texto branco
+  assert.equal(L.contrastTextColor("#145da0"), "#ffffff");
+  assert.equal(L.contrastTextColor("#f2cd63"), "#17211a"); // amarelo claro: texto escuro
+  assert.equal(L.contrastTextColor("#ffffff"), "#17211a");
+  assert.equal(L.contrastTextColor("#000000"), "#ffffff");
+  // clarear/escurecer mantém formato e direção
+  assert.equal(L.mixColor("#0b5d3b", 1), "#ffffff");
+  assert.equal(L.mixColor("#0b5d3b", -1), "#000000");
+  assert.ok(L.relativeLuminance(L.mixColor("#0b5d3b", 0.4)) > L.relativeLuminance("#0b5d3b"));
+  assert.ok(L.relativeLuminance(L.mixColor("#0b5d3b", -0.4)) < L.relativeLuminance("#0b5d3b"));
+});
+
+test("cores: backup guarda a cor; backup antigo assume o verde padrão", () => {
+  const state = L.initialState("2026-12-27");
+  state.challenges[0].color = "#c2185b";
+  state.challenges.push({
+    id: "desafio-x", name: "Viagem", color: "#145da0", firstCents: 500,
+    stepCents: 500, count: 50, startDate: "2026-12-27", targetDate: null,
+    archived: false, createdAt: "2026-12-27", deposits: {}
+  });
+  const restored = L.parseBackup(L.serializeBackup(state)).state;
+  assert.equal(restored.challenges[0].color, "#c2185b");
+  assert.equal(restored.challenges[1].color, "#145da0");
+
+  // backup antigo sem campo color e com cor inválida
+  const raw = JSON.parse(L.serializeBackup(L.initialState("2026-12-26")));
+  delete raw.state.challenges[0].color;
+  assert.equal(L.parseBackup(JSON.stringify(raw)).state.challenges[0].color, "#0b5d3b");
+  raw.state.challenges[0].color = "azul";
+  assert.equal(L.parseBackup(JSON.stringify(raw)).state.challenges[0].color, "#0b5d3b");
+  raw.state.challenges[0].color = "#ABC";
+  assert.equal(L.parseBackup(JSON.stringify(raw)).state.challenges[0].color, "#aabbcc");
+});

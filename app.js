@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.1.0";
+  var APP_VERSION = "1.2.0";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -156,6 +156,9 @@
   var currentView = "inicio";
   var tableFilter = { status: "todos", band: "todas", search: "" };
   var historyFilter = { month: "todos", place: "todos", account: "todas" };
+  var selectionMode = false;
+  var selectedSquares = {}; /* { "<índice>": true } do desafio ativo */
+  var selectionChallengeId = null;
   var deferredInstall = null;
 
   function todayISO() { return L.toISODate(new Date()); }
@@ -339,8 +342,38 @@
     btn.addEventListener("click", function () { showView(btn.dataset.view); });
   });
 
+  /* Cor do desafio ativo vira variável CSS: quadradinhos pintados,
+     progresso, destaques e botão principal usam a cor escolhida. */
+  function applyChallengeColor() {
+    var ch = activeChallenge();
+    var color = L.normalizeColor(ch && ch.color);
+    var root = document.documentElement.style;
+    root.setProperty("--challenge", color);
+    root.setProperty("--challenge-dark", L.mixColor(color, -0.28));
+    root.setProperty("--challenge-darker", L.mixColor(color, -0.45));
+    root.setProperty("--challenge-light", L.mixColor(color, 0.25));
+    root.setProperty("--challenge-soft", L.mixColor(color, 0.88));
+    root.setProperty("--challenge-text", L.contrastTextColor(color));
+    root.setProperty("--challenge-band-0", L.mixColor(color, 0.30));
+    root.setProperty("--challenge-band-1", L.mixColor(color, 0.15));
+    root.setProperty("--challenge-band-2", color);
+    root.setProperty("--challenge-band-3", L.mixColor(color, -0.16));
+    root.setProperty("--challenge-band-4", L.mixColor(color, -0.32));
+    [0, 1, 2, 3, 4].forEach(function (i) {
+      var bandColor = [L.mixColor(color, 0.30), L.mixColor(color, 0.15), color,
+        L.mixColor(color, -0.16), L.mixColor(color, -0.32)][i];
+      root.setProperty("--challenge-band-text-" + i, L.contrastTextColor(bandColor));
+    });
+  }
+
   function render() {
     if (!state) return;
+    if (selectionChallengeId !== state.activeId) {
+      selectionMode = false;
+      selectedSquares = {};
+      selectionChallengeId = state.activeId;
+    }
+    applyChallengeColor();
     renderLicenseChip();
     if (currentView === "inicio") renderHome();
     else if (currentView === "tabela") renderTable();
@@ -378,7 +411,7 @@
     return '<svg class="chart" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="Gráfico de evolução acumulada: ' +
       esc(L.formatBRL(last.totalCents)) + ' guardados">' +
       '<line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" stroke="var(--border)"/>' +
-      '<polyline fill="none" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" points="' + points + '"/>' +
+      '<polyline fill="none" stroke="var(--challenge)" stroke-width="3" stroke-linejoin="round" points="' + points + '"/>' +
       '<text x="' + pad + '" y="18">' + esc(L.formatBRL(maxY)) + " (meta)</text>" +
       '<text x="' + pad + '" y="' + (h - 8) + '">' + esc(L.formatDateBR(series[0].date)) + "</text>" +
       '<text x="' + (w - pad) + '" y="' + (h - 8) + '" text-anchor="end">' + esc(L.formatDateBR(last.date)) + "</text>" +
@@ -399,7 +432,7 @@
       var y = h - pad - barH;
       var label = m.month.slice(5) + "/" + m.month.slice(2, 4);
       return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (slot * 0.64).toFixed(1) +
-        '" height="' + barH.toFixed(1) + '" rx="5" fill="var(--gold)"/>' +
+        '" height="' + barH.toFixed(1) + '" rx="5" fill="var(--challenge)"/>' +
         '<text x="' + (x + slot * 0.32).toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle">' + label + "</text>" +
         '<text x="' + (x + slot * 0.32).toFixed(1) + '" y="' + Math.max(12, y - 6).toFixed(1) +
         '" text-anchor="middle">' + esc(L.formatBRL(m.totalCents).replace("R$ ", "")) + "</text>";
@@ -434,7 +467,7 @@
     if (stats.complete) {
       periodHtml = "<p><strong>Desafio completo!</strong> Você juntou " + esc(L.formatBRL(stats.totalCents)) + ".</p>";
     } else if (period.done) {
-      periodHtml = "<p>✅ Você já guardou <strong>" + info.period + "</strong>: " +
+      periodHtml = "<p><span class=\"done-badge\" aria-hidden=\"true\">✓</span> Você já guardou <strong>" + info.period + "</strong>: " +
         period.count + (period.count === 1 ? " depósito" : " depósitos") + " somando <strong>" +
         esc(L.formatBRL(period.totalCents)) + "</strong>. Próximo depósito previsto: <strong>" +
         esc(L.formatDateBR(period.nextDate)) + "</strong>.</p>";
@@ -498,7 +531,7 @@
     var achievementsHtml = L.ACHIEVEMENTS.map(function (a) {
       var has = unlocked.indexOf(a.id) !== -1;
       return '<span class="achievement' + (has ? "" : " locked") + '">' +
-        (has ? "★ " : "☆ ") + esc(a.label) + "</span>";
+        (has ? "<span class=\"ach-star\" aria-hidden=\"true\">★</span> " : "<span class=\"ach-star off\" aria-hidden=\"true\">☆</span> ") + esc(a.label) + "</span>";
     }).join(" ");
 
     $("view-inicio").innerHTML =
@@ -507,7 +540,7 @@
       '<select id="home-challenge">' + challengeOptions(ch.id) + "</select></div>" +
       '<button type="button" class="btn btn-outline" id="home-new-challenge">Novo desafio</button></div>' +
 
-      '<div class="card hero" style="background:linear-gradient(150deg,' + esc(ch.color || "#0b5d3b") + "," + esc(ch.color || "#0b5d3b") + ')">' +
+      '<div class="card hero">' +
       '<div class="challenge-name">' + esc(ch.name) + "</div>" +
       '<div class="hero-total">' + esc(L.formatBRL(stats.savedCents)) + "</div>" +
       '<div class="muted">de ' + esc(L.formatBRL(stats.totalCents)) + " · faltam " +
@@ -519,8 +552,8 @@
       " quadradinhos pintados</div>" +
       '<div class="actions">' +
       '<button type="button" class="btn btn-gold" id="home-save-today">' + info.saveLabel + "</button>" +
-      '<button type="button" class="btn btn-outline" id="home-go-table" style="border-color:#fff;color:#fff">Ver a tabela</button>' +
-      '<button type="button" class="btn btn-outline" id="home-install" style="border-color:#fff;color:#fff" hidden>Instalar aplicativo</button>' +
+      '<button type="button" class="btn btn-hero-outline" id="home-go-table">Ver a tabela</button>' +
+      '<button type="button" class="btn btn-hero-outline" id="home-install" hidden>Instalar aplicativo</button>' +
       "</div></div>" +
 
       '<div class="card"><h2>Seu ritmo de economia</h2>' + rhythmChipsHtml() +
@@ -561,47 +594,76 @@
   }
 
   /* ---------------- tabela de quadradinhos ---------------- */
+  function selectedIndices() {
+    return Object.keys(selectedSquares).map(Number);
+  }
+
   function renderTable() {
     var ch = activeChallenge();
     var stats = L.challengeStats(ch);
     var values = L.challengeValues(ch);
     var bands = L.valueBands(ch);
-
-    var visible = [];
-    for (var i = 0; i < ch.count; i++) {
-      var dep = ch.deposits[String(i)];
-      if (tableFilter.status === "pendentes" && dep) continue;
-      if (tableFilter.status === "concluidos" && !dep) continue;
-      if (tableFilter.band !== "todas" && L.bandIndexFor(bands, values[i]) !== Number(tableFilter.band)) continue;
-      if (!L.matchesValueSearch(values[i], tableFilter.search)) continue;
-      visible.push(i);
-    }
+    var visible = L.visibleSquares(ch, tableFilter);
+    var summary = L.selectionSummary(ch, selectedIndices());
 
     var squaresHtml = visible.map(function (idx) {
       var dep = ch.deposits[String(idx)];
       var band = L.bandIndexFor(bands, values[idx]);
+      var selected = selectionMode && !!selectedSquares[String(idx)];
       var label = dep
         ? "Quadradinho " + (idx + 1) + ", " + L.formatBRL(values[idx]) + ", guardado em " + L.formatDateBR(dep.date)
         : "Quadradinho " + (idx + 1) + ", " + L.formatBRL(values[idx]) + ", pendente";
+      if (selectionMode) label += selected ? ", selecionado" : ", toque para selecionar";
       return '<button type="button" class="square band-' + band + (dep ? " done" : "") +
-        '" data-square="' + idx + '" aria-label="' + esc(label) + '">' +
+        (selected ? " selected" : "") +
+        '" data-square="' + idx + '"' +
+        (selectionMode ? ' aria-pressed="' + selected + '"' : "") +
+        ' aria-label="' + esc(label) + '">' +
         esc(L.formatBRL(values[idx]).replace("R$ ", "")) +
         "<small>" + (dep ? esc(L.formatDateBR(dep.date)) : "nº " + (idx + 1)) + "</small></button>";
     }).join("");
 
     var legendHtml = bands.map(function (b) {
-      return "<span><i class=\"band-swatch band-" + b.index + '" style="background:' +
-        ["#e3f2e9", "#cfe8d8", "#fdf6df", "#fbeecd", "#f7e3ae"][Math.min(b.index, 4)] + '"></i>' +
+      return "<span><i class=\"band-swatch band-" + b.index + '"></i>' +
         esc(L.formatBRL(b.fromCents)) + " a " + esc(L.formatBRL(b.toCents)) + "</span>";
     }).join("");
 
+    var selectionBarHtml = "";
+    if (selectionMode) {
+      selectionBarHtml =
+        '<div class="selection-bar" role="region" aria-label="Ações da seleção">' +
+        '<div class="selection-count" id="selection-count" role="status">' +
+        selectionCountText(summary) + "</div>" +
+        '<div class="selection-actions">' +
+        '<button type="button" class="btn btn-small btn-outline" id="sel-visible">Selecionar visíveis (' +
+        visible.length + ")</button>" +
+        '<button type="button" class="btn btn-small btn-ghost" id="sel-clear">Limpar seleção</button>' +
+        '<button type="button" class="btn btn-small btn-primary" id="sel-save"' +
+        (summary.pendingCount ? "" : " disabled") + ">Guardar selecionados (" +
+        summary.pendingCount + ")</button>" +
+        '<button type="button" class="btn btn-small btn-danger" id="sel-remove"' +
+        (summary.doneCount ? "" : " disabled") + ">Desmarcar selecionados (" +
+        summary.doneCount + ")</button>" +
+        "</div></div>";
+    }
+
     $("view-tabela").innerHTML =
-      '<div class="card">' +
+      '<div class="card table-card' + (selectionMode ? " selecting" : "") + '">' +
+      '<div class="table-head"><div>' +
       "<h2>" + esc(ch.name) + "</h2>" +
       '<p class="muted">' + stats.doneCount + " de " + ch.count + " pintados · " +
       esc(L.formatBRL(stats.savedCents)) + " de " + esc(L.formatBRL(stats.totalCents)) +
-      " (" + pct(stats.percent) + ")</p>" +
-      '<div class="actions"><button type="button" class="btn btn-gold" id="table-save-today">' + rhythmInfo().saveLabel + "</button></div>" +
+      " (" + pct(stats.percent) + ")</p></div>" +
+      '<span class="color-dot color-dot-lg" style="background:' +
+      esc(L.normalizeColor(ch.color)) + '" aria-hidden="true"></span></div>' +
+      '<div class="progress progress-light" role="progressbar" aria-valuemin="0" aria-valuemax="100" ' +
+      'aria-valuenow="' + Math.round(stats.percent) + '" aria-label="Progresso do desafio">' +
+      '<div style="width:' + Math.min(100, stats.percent).toFixed(1) + '%"></div></div>' +
+      '<div class="actions">' +
+      '<button type="button" class="btn btn-gold" id="table-save-today">' + rhythmInfo().saveLabel + "</button>" +
+      '<button type="button" class="btn ' + (selectionMode ? "btn-primary" : "btn-outline") +
+      '" id="table-select-mode" aria-pressed="' + selectionMode + '">' +
+      (selectionMode ? "Sair da seleção" : "Selecionar vários") + "</button></div>" +
 
       '<div class="table-tools">' +
       '<div><label for="table-search">Buscar por valor</label>' +
@@ -624,22 +686,45 @@
         return '<button type="button" class="chip" data-status-filter="' + f[0] + '" aria-pressed="' +
           (tableFilter.status === f[0]) + '">' + f[1] + "</button>";
       }).join("") +
-      '<button type="button" class="chip" id="table-quick" aria-pressed="' + state.settings.quickMode + '">' +
+      '<button type="button" class="chip" id="table-quick" aria-pressed="' + state.settings.quickMode + '"' +
+      (selectionMode ? " disabled" : "") + ">" +
       "Modo rápido " + (state.settings.quickMode ? "ligado" : "desligado") + "</button></div>" +
 
       '<div class="legend">' + legendHtml + "</div>" +
       '<p class="muted small" role="status">' + visible.length +
       (visible.length === 1 ? " quadradinho encontrado" : " quadradinhos encontrados") +
-      (state.settings.quickMode
-        ? " · Modo rápido: tocar pinta na hora (com desfazer)."
-        : " · Toque em um quadradinho para guardar ou ver detalhes.") + "</p>" +
+      (selectionMode
+        ? " · Toque nos quadradinhos para selecionar vários de uma vez."
+        : state.settings.quickMode
+          ? " · Modo rápido: tocar pinta na hora (com desfazer)."
+          : " · Toque em um quadradinho para guardar ou ver detalhes.") + "</p>" +
 
       (visible.length
         ? '<div class="squares density-' + state.settings.density + '">' + squaresHtml + "</div>"
         : '<div class="empty">Nenhum quadradinho com esses filtros.</div>') +
-      "</div>";
+      "</div>" + selectionBarHtml;
 
     $("table-save-today").addEventListener("click", openSuggestion);
+    $("table-select-mode").addEventListener("click", function () {
+      selectionMode = !selectionMode;
+      if (!selectionMode) selectedSquares = {};
+      renderTable();
+      if (selectionMode) toast("Toque nos quadradinhos para selecionar vários.");
+    });
+    if (selectionMode) {
+      $("sel-visible").addEventListener("click", function () {
+        L.visibleSquares(activeChallenge(), tableFilter).forEach(function (idx) {
+          selectedSquares[String(idx)] = true;
+        });
+        refreshSelectionUI();
+      });
+      $("sel-clear").addEventListener("click", function () {
+        selectedSquares = {};
+        refreshSelectionUI();
+      });
+      $("sel-save").addEventListener("click", openBatchSaveForm);
+      $("sel-remove").addEventListener("click", confirmBatchRemove);
+    }
     $("table-search").addEventListener("input", function (e) {
       tableFilter.search = e.target.value;
       var pos = e.target.selectionStart;
@@ -678,7 +763,146 @@
     });
   }
 
+  function selectionCountText(summary) {
+    if (!summary.totalCount) return "Nenhum quadradinho selecionado ainda.";
+    var parts = ["<strong>" + summary.totalCount + "</strong> " +
+      (summary.totalCount === 1 ? "selecionado" : "selecionados") +
+      " · soma <strong>" + esc(L.formatBRL(summary.totalCents)) + "</strong>"];
+    if (summary.pendingCount) {
+      parts.push(summary.pendingCount + " para guardar (" + esc(L.formatBRL(summary.pendingCents)) + ")");
+    }
+    if (summary.doneCount) {
+      parts.push(summary.doneCount + " já pintados (" + esc(L.formatBRL(summary.doneCents)) + ")");
+    }
+    return parts.join(" · ");
+  }
+
+  /* Atualiza destaque e barra sem redesenhar a tabela inteira. */
+  function refreshSelectionUI() {
+    document.querySelectorAll("[data-square]").forEach(function (btn) {
+      var selected = !!selectedSquares[btn.dataset.square];
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    var summary = L.selectionSummary(activeChallenge(), selectedIndices());
+    var count = $("selection-count");
+    if (count) count.innerHTML = selectionCountText(summary);
+    var save = $("sel-save"), remove = $("sel-remove");
+    if (save) {
+      save.disabled = !summary.pendingCount;
+      save.textContent = "Guardar selecionados (" + summary.pendingCount + ")";
+    }
+    if (remove) {
+      remove.disabled = !summary.doneCount;
+      remove.textContent = "Desmarcar selecionados (" + summary.doneCount + ")";
+    }
+  }
+
+  function exitSelection() {
+    selectionMode = false;
+    selectedSquares = {};
+  }
+
+  /* Guardar vários pendentes selecionados: uma confirmação só. */
+  function openBatchSaveForm() {
+    var ch = activeChallenge();
+    var summary = L.selectionSummary(ch, selectedIndices());
+    if (!summary.pendingCount) return;
+    var mainAccount = L.primaryAccount(accounts());
+    openModal("Guardar " + summary.pendingCount +
+      (summary.pendingCount === 1 ? " quadradinho" : " quadradinhos"),
+      "<p>Você vai pintar <strong>" + summary.pendingCount + "</strong> " +
+      (summary.pendingCount === 1 ? "quadradinho" : "quadradinhos") + " somando <strong>" +
+      esc(L.formatBRL(summary.pendingCents)) + "</strong>. Cada um vira um depósito no histórico, " +
+      "todos com a data, a conta e a observação abaixo.</p>" +
+      (summary.doneCount
+        ? '<p class="muted small">' + summary.doneCount + " já pintados da seleção ficam como estão.</p>"
+        : "") +
+      '<label for="batch-date">Data</label>' +
+      '<input id="batch-date" type="date" value="' + esc(todayISO()) + '" />' +
+      '<label for="batch-account">Conta onde guardou (opcional)</label>' +
+      '<select id="batch-account">' +
+      accountOptions(mainAccount ? mainAccount.id : null, "") + "</select>" +
+      (accounts().length ? "" :
+        '<p class="muted small">Você ainda não cadastrou contas. Cadastre em Ajustes › Minhas contas ' +
+        "para lembrar onde cada depósito ficou.</p>") +
+      '<label for="batch-place">Onde você guardou? (tipo de lugar)</label>' +
+      '<select id="batch-place">' + placeOptions(state.settings.lastPlace) + "</select>" +
+      '<label for="batch-note">Observação para todos (opcional)</label>' +
+      '<input id="batch-note" type="text" maxlength="200" placeholder="Ex.: salário do mês" value="" />' +
+      '<p class="field-error" id="batch-error" role="alert"></p>' +
+      '<div class="actions">' +
+      '<button type="button" class="btn btn-ghost" id="batch-cancel">Voltar</button>' +
+      '<button type="button" class="btn btn-primary" id="batch-save">Pintar ' +
+      summary.pendingCount + " de uma vez</button></div>");
+    $("batch-cancel").addEventListener("click", closeModal);
+    $("batch-save").addEventListener("click", function () {
+      var date = $("batch-date").value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        $("batch-error").textContent = "Escolha a data dos depósitos.";
+        return;
+      }
+      var before = JSON.parse(JSON.stringify(activeChallenge()));
+      var accountChoice = readAccountSelection($("batch-account"), "");
+      var result = L.applyDepositsBatch(before, selectedIndices(), {
+        date: date, place: $("batch-place").value, note: $("batch-note").value.trim(),
+        accountId: accountChoice.accountId, accountName: accountChoice.accountName
+      });
+      state.settings.lastPlace = $("batch-place").value;
+      replaceChallenge(result.challenge);
+      saveState();
+      exitSelection();
+      closeModal();
+      render();
+      toast(result.applied.length + (result.applied.length === 1
+        ? " quadradinho pintado: " : " quadradinhos pintados: ") +
+        L.formatBRL(result.totalCents) + ".", function () {
+        replaceChallenge(before);
+        saveState();
+        render();
+      });
+      checkAchievements(before, result.challenge);
+    });
+  }
+
+  /* Desmarcar vários pintados selecionados, com confirmação e desfazer. */
+  function confirmBatchRemove() {
+    var ch = activeChallenge();
+    var summary = L.selectionSummary(ch, selectedIndices());
+    if (!summary.doneCount) return;
+    confirmModal("Desmarcar " + summary.doneCount +
+      (summary.doneCount === 1 ? " quadradinho?" : " quadradinhos?"),
+      summary.doneCount + (summary.doneCount === 1 ? " depósito" : " depósitos") +
+      " somando " + L.formatBRL(summary.doneCents) +
+      " saem do histórico e os quadradinhos voltam a ficar pendentes." +
+      (summary.pendingCount
+        ? " Os " + summary.pendingCount + " pendentes da seleção não são alterados."
+        : ""),
+      "Desmarcar selecionados", true).then(function (ok) {
+      if (!ok) return;
+      var before = JSON.parse(JSON.stringify(activeChallenge()));
+      var result = L.removeDepositsBatch(before, selectedIndices());
+      replaceChallenge(result.challenge);
+      saveState();
+      exitSelection();
+      render();
+      toast(result.removed.length + (result.removed.length === 1
+        ? " quadradinho desmarcado: " : " quadradinhos desmarcados: ") +
+        L.formatBRL(result.totalCents) + ".", function () {
+        replaceChallenge(L.restoreDeposits(activeChallenge(), result.removed));
+        saveState();
+        render();
+      });
+    });
+  }
+
   function onSquareTap(index) {
+    if (selectionMode) {
+      if (selectedSquares[String(index)]) delete selectedSquares[String(index)];
+      else selectedSquares[String(index)] = true;
+      refreshSelectionUI();
+      return;
+    }
     var ch = activeChallenge();
     var dep = ch.deposits[String(index)];
     if (dep) { openDepositDetail(index); return; }
@@ -803,7 +1027,7 @@
     if (fresh.some(function (a) { return a.id === "p100"; })) {
       showCompletion(after);
     } else {
-      toast("Conquista: " + fresh[fresh.length - 1].label + " ★");
+      toast("Conquista desbloqueada: " + fresh[fresh.length - 1].label);
     }
   }
 
@@ -1049,8 +1273,20 @@
     openModal(isNew ? "Novo desafio" : "Editar desafio",
       '<label for="ch-name">Nome do desafio</label>' +
       '<input id="ch-name" type="text" maxlength="80" placeholder="Ex.: Viagem dos sonhos" value="' + esc(ch.name) + '" />' +
-      '<label for="ch-color">Cor</label>' +
-      '<input id="ch-color" type="color" value="' + esc(ch.color || "#0b5d3b") + '" />' +
+      '<label>Cor do desafio</label>' +
+      '<div class="color-palette" role="group" aria-label="Cores do desafio">' +
+      L.CHALLENGE_COLORS.map(function (c) {
+        return '<button type="button" class="color-swatch" data-color="' + c.hex +
+          '" style="background:' + c.hex + '" aria-label="Cor ' + esc(c.name) +
+          '" aria-pressed="false" title="' + esc(c.name) + '"></button>';
+      }).join("") + "</div>" +
+      '<div class="color-custom">' +
+      '<div><label for="ch-color">Cor personalizada</label>' +
+      '<input id="ch-color" type="color" value="' + esc(L.normalizeColor(ch.color)) + '" /></div>' +
+      '<div><label for="ch-color-hex">Código da cor</label>' +
+      '<input id="ch-color-hex" type="text" maxlength="7" spellcheck="false" ' +
+      'placeholder="#0b5d3b" value="' + esc(L.normalizeColor(ch.color)) + '" /></div></div>' +
+      '<div id="ch-color-preview" class="color-preview" aria-live="polite"></div>' +
       (isNew
         ? '<label for="ch-first">Primeiro depósito (R$)</label>' +
           '<input id="ch-first" type="text" inputmode="decimal" value="1,00" />' +
@@ -1069,6 +1305,51 @@
       '<button type="button" class="btn btn-ghost" id="ch-cancel">Voltar</button>' +
       '<button type="button" class="btn btn-primary" id="ch-save">' +
       (isNew ? "Criar desafio" : "Salvar") + "</button></div>");
+
+    function currentColor() {
+      return L.normalizeColor($("ch-color").value);
+    }
+    function updateColorPreview() {
+      var color = currentColor();
+      var textColor = L.contrastTextColor(color);
+      document.querySelectorAll("[data-color]").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.dataset.color === color ? "true" : "false");
+      });
+      var hexInput = $("ch-color-hex");
+      if (document.activeElement !== hexInput) hexInput.value = color;
+      var previewSquares = [0.30, 0.15, 0, -0.16, -0.32].map(function (amount) {
+        var bg = L.mixColor(color, amount);
+        return '<span class="preview-square" style="background:' + bg + ";color:" +
+          L.contrastTextColor(bg) + '">✓</span>';
+      }).join("");
+      $("ch-color-preview").innerHTML =
+        '<div class="preview-hero" style="background:linear-gradient(150deg,' +
+        L.mixColor(color, -0.28) + "," + color + ");color:" + textColor + '">' +
+        "<strong>" + esc($("ch-name").value.trim() || "Seu desafio") + "</strong>" +
+        '<div class="preview-progress"><div style="width:45%;background:' +
+        L.mixColor(color, 0.55) + '"></div></div>' +
+        "<span>45,0% · quadradinhos pintados nesta cor</span></div>" +
+        '<div class="preview-row">' + previewSquares +
+        '<button type="button" class="btn btn-small" style="background:' + color +
+        ";color:" + textColor + '" tabindex="-1">Guardar</button></div>';
+    }
+    document.querySelectorAll("[data-color]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        $("ch-color").value = btn.dataset.color;
+        updateColorPreview();
+      });
+    });
+    $("ch-color").addEventListener("input", updateColorPreview);
+    $("ch-color-hex").addEventListener("input", function (e) {
+      var typed = e.target.value.trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(typed) || /^#[0-9a-fA-F]{3}$/.test(typed)) {
+        $("ch-color").value = L.normalizeColor(typed);
+        updateColorPreview();
+      }
+    });
+    $("ch-color-hex").addEventListener("blur", updateColorPreview);
+    $("ch-name").addEventListener("input", updateColorPreview);
+    updateColorPreview();
 
     function readNumbers() {
       return {
@@ -1109,7 +1390,7 @@
         }
         var created = {
           id: "desafio-" + Date.now().toString(36),
-          name: name, color: $("ch-color").value,
+          name: name, color: currentColor(),
           firstCents: n.first, stepCents: n.step, count: n.count,
           startDate: $("ch-start").value || todayISO(),
           targetDate: $("ch-target").value || null,
@@ -1124,7 +1405,7 @@
       } else {
         var updated = JSON.parse(JSON.stringify(existing));
         updated.name = name;
-        updated.color = $("ch-color").value;
+        updated.color = currentColor();
         updated.startDate = $("ch-start").value || updated.startDate;
         updated.targetDate = $("ch-target").value || null;
         replaceChallenge(updated);
@@ -1194,7 +1475,7 @@
       canvas.width = 1080;
       canvas.height = 1350;
       var ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#07402a";
+      ctx.fillStyle = L.mixColor(ch.color, -0.35);
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#e9b93c";
       ctx.font = "800 64px system-ui, sans-serif";
@@ -1218,7 +1499,8 @@
       var x0 = (canvas.width - gridW) / 2;
       var y0 = 400;
       var bands = L.valueBands(ch);
-      var bandColors = ["#2e9e68", "#12805a", "#0b5d3b", "#07402a", "#c9971c"];
+      var bandColors = [L.mixColor(ch.color, 0.30), L.mixColor(ch.color, 0.15),
+        L.normalizeColor(ch.color), L.mixColor(ch.color, -0.16), L.mixColor(ch.color, -0.32)];
       for (var i = 0; i < ch.count; i++) {
         var x = x0 + (i % cols) * cell;
         var y = y0 + Math.floor(i / cols) * cell;
@@ -1305,7 +1587,8 @@
     var s = state.settings;
     var challengesHtml = state.challenges.map(function (c) {
       var stats = L.challengeStats(c);
-      return '<div class="setting-row"><div class="grow"><strong>' + esc(c.name) + "</strong>" +
+      return '<div class="setting-row"><div class="grow"><span class="color-dot" style="background:' +
+        esc(L.normalizeColor(c.color)) + '" aria-hidden="true"></span><strong>' + esc(c.name) + "</strong>" +
         (c.id === state.activeId ? ' <span class="achievement">ativo</span>' : "") +
         (c.archived ? ' <span class="achievement locked">arquivado</span>' : "") +
         '<div class="muted small">' + stats.doneCount + " de " + c.count + " · " +

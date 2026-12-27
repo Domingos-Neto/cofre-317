@@ -49,6 +49,12 @@ testado em produção pelo Domingos em 26/12/2026.
   com desfazer; tocar em concluído mostra detalhes, edita ou desmarca;
   busca por valor (vírgula ou ponto), filtros todos/pendentes/concluídos e
   por faixa de valor, legenda das faixas e contador de resultados.
+- **Selecionar vários (v1.2.0):** modo de seleção na Tabela para marcar ou
+  desmarcar muitos quadradinhos de uma vez, com contador e soma ao vivo,
+  "Selecionar visíveis" respeitando busca/filtros, guardar em lote com uma
+  confirmação só (data, conta principal pré-escolhida, lugar e observação
+  para todos) e desmarcar em lote com confirmação — os dois com desfazer.
+  Seleção mista mostra as duas ações com suas contagens.
 - **Guardar hoje:** informa o valor disponível e recebe sugestão de 1 a 6
   quadradinhos pendentes sem ultrapassar, o mais perto possível (soma exata
   quando existe), nas estratégias Livre, Menores primeiro, Maiores primeiro,
@@ -56,6 +62,12 @@ testado em produção pelo Domingos em 26/12/2026.
 - **Desafios personalizados:** vários desafios, criar com prévia (maior
   depósito, média, total), editar, arquivar, excluir, alternar e reiniciar —
   sempre com confirmação onde apaga dados. O desafio 317 já vem pronto.
+- **Cores do desafio (v1.2.0):** paleta com 14 cores + cor personalizada
+  (seletor e código hex) com prévia ao vivo na criação e na edição. A cor
+  vale nos quadradinhos pintados, no painel/progresso, nos destaques e no
+  botão principal daquele desafio, com texto claro ou escuro conforme o
+  contraste. Layout renovado (hero com gradiente, cards com profundidade,
+  navegação com estado ativo, tema escuro coerente) mantendo verde/dourado.
 - **Minhas contas (v1.1.0):** cadastro opcional das contas onde o dinheiro
   fica (apelido, banco, tipo, últimos 4 dígitos no máximo e observação),
   com conta principal pré-escolhida ao guardar. É só um lembrete: o app não

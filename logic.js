@@ -10,6 +10,24 @@
   var ACCOUNT_TYPES = ["Conta corrente", "Poupança", "Caixinha", "CDB", "Dinheiro vivo", "Outro"];
   var STRATEGIES = ["livre", "menores", "maiores", "equilibrada", "aleatoria"];
   var MAX_SUGGESTION = 6;
+  var DEFAULT_CHALLENGE_COLOR = "#0b5d3b";
+  /* Paleta de cores dos desafios: distintas e legíveis nos dois temas. */
+  var CHALLENGE_COLORS = [
+    { name: "Verde Cofre", hex: "#0b5d3b" },
+    { name: "Esmeralda", hex: "#0e7c66" },
+    { name: "Azul oceano", hex: "#145da0" },
+    { name: "Azul céu", hex: "#2b7bbb" },
+    { name: "Roxo", hex: "#6d28a8" },
+    { name: "Violeta", hex: "#8b3a9e" },
+    { name: "Rosa", hex: "#c2185b" },
+    { name: "Vermelho", hex: "#b3261e" },
+    { name: "Laranja", hex: "#d95d0f" },
+    { name: "Âmbar", hex: "#b7791f" },
+    { name: "Dourado", hex: "#9a7b0a" },
+    { name: "Marrom", hex: "#7a4a21" },
+    { name: "Grafite", hex: "#37474f" },
+    { name: "Petróleo", hex: "#0f4c5c" }
+  ];
 
   /* ---------- formatação / leitura de valores ---------- */
 
@@ -98,7 +116,7 @@
     return {
       id: "desafio-317",
       name: "Desafio Cofre 317",
-      color: "#0b5d3b",
+      color: DEFAULT_CHALLENGE_COLOR,
       firstCents: 10,        /* R$ 0,10 */
       stepCents: 40,         /* + R$ 0,40 */
       count: 317,
@@ -462,6 +480,167 @@
   }
 
 
+  /* ---------- seleção em lote na tabela ---------- */
+
+  /* Índices válidos, únicos e em ordem crescente. */
+  function normalizeIndices(challenge, indices) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(indices) ? indices : []).forEach(function (raw) {
+      var idx = Number(raw);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= challenge.count || seen[idx]) return;
+      seen[idx] = true;
+      out.push(idx);
+    });
+    return out.sort(function (a, b) { return a - b; });
+  }
+
+  /* Resumo de uma seleção: pendentes e pintados separados, com somas. */
+  function selectionSummary(challenge, indices) {
+    var values = challengeValues(challenge);
+    var pending = [], done = [];
+    var pendingCents = 0, doneCents = 0;
+    normalizeIndices(challenge, indices).forEach(function (idx) {
+      if (challenge.deposits && challenge.deposits[String(idx)]) {
+        done.push(idx); doneCents += values[idx];
+      } else {
+        pending.push(idx); pendingCents += values[idx];
+      }
+    });
+    return {
+      pending: pending, done: done,
+      pendingCount: pending.length, doneCount: done.length,
+      totalCount: pending.length + done.length,
+      pendingCents: pendingCents, doneCents: doneCents,
+      totalCents: pendingCents + doneCents
+    };
+  }
+
+  /* Guarda vários quadradinhos de uma vez (só os pendentes; pintados
+     são ignorados, nunca sobrescritos). Não altera o original. */
+  function applyDepositsBatch(challenge, indices, deposit) {
+    var summary = selectionSummary(challenge, indices);
+    var updated = challenge;
+    summary.pending.forEach(function (idx) {
+      updated = applyDeposit(updated, idx, deposit);
+    });
+    if (updated === challenge) updated = JSON.parse(JSON.stringify(challenge));
+    return {
+      challenge: updated,
+      applied: summary.pending,
+      skipped: summary.done,
+      totalCents: summary.pendingCents
+    };
+  }
+
+  /* Desmarca vários de uma vez (só os pintados). Devolve os depósitos
+     removidos para o desfazer restaurar exatamente como estavam. */
+  function removeDepositsBatch(challenge, indices) {
+    var summary = selectionSummary(challenge, indices);
+    var removed = summary.done.map(function (idx) {
+      return { index: idx, deposit: JSON.parse(JSON.stringify(challenge.deposits[String(idx)])) };
+    });
+    var updated = challenge;
+    summary.done.forEach(function (idx) { updated = removeDeposit(updated, idx); });
+    if (updated === challenge) updated = JSON.parse(JSON.stringify(challenge));
+    return {
+      challenge: updated,
+      removed: removed,
+      skipped: summary.pending,
+      totalCents: summary.doneCents
+    };
+  }
+
+  /* Restaura depósitos removidos em lote (desfazer). */
+  function restoreDeposits(challenge, removed) {
+    var copy = JSON.parse(JSON.stringify(challenge));
+    copy.deposits = copy.deposits || {};
+    (removed || []).forEach(function (item) {
+      if (item && Number.isInteger(item.index) && item.deposit) {
+        copy.deposits[String(item.index)] = JSON.parse(JSON.stringify(item.deposit));
+      }
+    });
+    return copy;
+  }
+
+  /* Quadradinhos visíveis com os filtros da tabela (status, faixa, busca).
+     É a base do "Selecionar visíveis". */
+  function visibleSquares(challenge, filter) {
+    filter = filter || {};
+    var values = challengeValues(challenge);
+    var bands = valueBands(challenge);
+    var out = [];
+    for (var i = 0; i < challenge.count; i++) {
+      var dep = challenge.deposits && challenge.deposits[String(i)];
+      if (filter.status === "pendentes" && dep) continue;
+      if (filter.status === "concluidos" && !dep) continue;
+      if (filter.band != null && filter.band !== "todas" &&
+          bandIndexFor(bands, values[i]) !== Number(filter.band)) continue;
+      if (!matchesValueSearch(values[i], filter.search || "")) continue;
+      out.push(i);
+    }
+    return out;
+  }
+
+  /* ---------- cor do desafio ---------- */
+
+  /* Aceita "#rgb" e "#rrggbb"; devolve "#rrggbb" minúsculo ou o padrão. */
+  function normalizeColor(color, fallback) {
+    var s = String(color == null ? "" : color).trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(s)) return s;
+    if (/^#[0-9a-f]{3}$/.test(s)) {
+      return "#" + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    }
+    return fallback || DEFAULT_CHALLENGE_COLOR;
+  }
+
+  function hexToRgb(hex) {
+    var c = normalizeColor(hex);
+    return {
+      r: parseInt(c.slice(1, 3), 16),
+      g: parseInt(c.slice(3, 5), 16),
+      b: parseInt(c.slice(5, 7), 16)
+    };
+  }
+
+  function rgbToHex(r, g, b) {
+    function part(v) {
+      return ("0" + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2);
+    }
+    return "#" + part(r) + part(g) + part(b);
+  }
+
+  /* Mistura a cor com branco (amount>0, clareia) ou preto (amount<0, escurece).
+     amount de -1 a 1. */
+  function mixColor(hex, amount) {
+    var rgb = hexToRgb(hex);
+    var target = amount >= 0 ? 255 : 0;
+    var t = Math.min(1, Math.abs(amount));
+    return rgbToHex(
+      rgb.r + (target - rgb.r) * t,
+      rgb.g + (target - rgb.g) * t,
+      rgb.b + (target - rgb.b) * t
+    );
+  }
+
+  /* Luminância relativa (WCAG) para decidir texto claro ou escuro. */
+  function relativeLuminance(hex) {
+    var rgb = hexToRgb(hex);
+    function channel(v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
+  }
+
+  /* Texto legível sobre a cor: branco ou quase-preto, o de maior contraste. */
+  function contrastTextColor(hex) {
+    var lum = relativeLuminance(hex);
+    var contrastWhite = 1.05 / (lum + 0.05);
+    var contrastDark = (lum + 0.05) / 0.05;
+    return contrastWhite >= contrastDark ? "#ffffff" : "#17211a";
+  }
+
   /* ---------- ritmo de economia: diário / semanal / mensal ---------- */
 
   function normalizeRhythm(rhythm) {
@@ -773,7 +952,7 @@
     return {
       id: c.id,
       name: String(c.name).slice(0, 80),
-      color: /^#[0-9a-fA-F]{6}$/.test(String(c.color || "")) ? c.color : "#0b5d3b",
+      color: normalizeColor(c.color),
       firstCents: c.firstCents,
       stepCents: c.stepCents,
       count: c.count,
@@ -856,6 +1035,8 @@
     ACCOUNT_TYPES: ACCOUNT_TYPES,
     STRATEGIES: STRATEGIES,
     MAX_SUGGESTION: MAX_SUGGESTION,
+    DEFAULT_CHALLENGE_COLOR: DEFAULT_CHALLENGE_COLOR,
+    CHALLENGE_COLORS: CHALLENGE_COLORS,
     ACHIEVEMENTS: ACHIEVEMENTS,
     formatBRL: formatBRL,
     parseMoneyToCents: parseMoneyToCents,
@@ -883,6 +1064,16 @@
     cumulativeSeries: cumulativeSeries,
     unlockedAchievements: unlockedAchievements,
     suggestSquares: suggestSquares,
+    normalizeIndices: normalizeIndices,
+    selectionSummary: selectionSummary,
+    applyDepositsBatch: applyDepositsBatch,
+    removeDepositsBatch: removeDepositsBatch,
+    restoreDeposits: restoreDeposits,
+    visibleSquares: visibleSquares,
+    normalizeColor: normalizeColor,
+    mixColor: mixColor,
+    relativeLuminance: relativeLuminance,
+    contrastTextColor: contrastTextColor,
     normalizeRhythm: normalizeRhythm,
     periodStartISO: periodStartISO,
     addMonthsISO: addMonthsISO,
