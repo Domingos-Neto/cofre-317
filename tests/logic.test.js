@@ -190,3 +190,205 @@ test("conquistas e totais por mês", () => {
   ]);
   assert.deepEqual(L.cumulativeSeries(ch).map((p) => p.totalCents), [10, 60]);
 });
+
+/* ---------- v1.1.0: ritmo de economia ---------- */
+
+test("ritmo: período atual diário, semanal (segunda) e mensal", () => {
+  // 2026-12-27 é domingo; semana começa segunda 21/12
+  assert.deepEqual(L.periodRange("2026-12-27", "diario"),
+    { start: "2026-12-27", end: "2026-12-27", nextStart: "2026-12-28" });
+  assert.deepEqual(L.periodRange("2026-12-27", "semanal"),
+    { start: "2026-12-21", end: "2026-12-27", nextStart: "2026-12-28" });
+  assert.deepEqual(L.periodRange("2026-12-27", "mensal"),
+    { start: "2026-12-01", end: "2026-12-31", nextStart: "2027-01-01" });
+  assert.equal(L.normalizeRhythm("anual"), "diario"); // inválido volta ao padrão
+  assert.equal(L.addPeriodsISO("2027-01-31", "mensal", 1), "2027-02-28"); // clamp
+});
+
+test("ritmo: meta do período e próximo depósito previsto", () => {
+  let ch = L.defaultChallenge("2026-12-01");
+  ch = L.applyDeposit(ch, 0, { date: "2026-12-23", place: "Conta", note: "" }); // quarta
+  const daily = L.periodStatus(ch, "2026-12-27", "diario");
+  assert.equal(daily.done, false);
+  assert.equal(daily.nextDate, "2026-12-27");
+  const weekly = L.periodStatus(ch, "2026-12-27", "semanal");
+  assert.equal(weekly.done, true);
+  assert.equal(weekly.count, 1);
+  assert.equal(weekly.totalCents, 10);
+  assert.equal(weekly.nextDate, "2026-12-28"); // segunda seguinte
+  const monthly = L.periodStatus(ch, "2026-12-27", "mensal");
+  assert.equal(monthly.done, true);
+  assert.equal(monthly.nextDate, "2027-01-01");
+});
+
+test("ritmo: sequência contada em dias, semanas e meses", () => {
+  let ch = L.defaultChallenge("2026-10-01");
+  ch = L.applyDeposit(ch, 0, { date: "2026-10-15", place: "Conta", note: "" });
+  ch = L.applyDeposit(ch, 1, { date: "2026-11-10", place: "Conta", note: "" });
+  ch = L.applyDeposit(ch, 2, { date: "2026-12-23", place: "Conta", note: "" });
+  assert.equal(L.streakPeriods(ch, "2026-12-27", "mensal"), 3);
+  assert.equal(L.streakPeriods(ch, "2027-01-15", "mensal"), 3); // mês anterior ainda conta
+  assert.equal(L.streakPeriods(ch, "2027-02-15", "mensal"), 0);
+  assert.equal(L.streakPeriods(ch, "2026-12-27", "semanal"), 1);
+  assert.equal(L.streakPeriods(ch, "2026-12-27", "diario"), 0);
+});
+
+test("ritmo: projeção 1 quadradinho por período e sugestão no mensal", () => {
+  const ch = L.defaultChallenge("2026-12-27");
+  const daily = L.rhythmProjection(ch, "2026-12-27", "diario");
+  assert.equal(daily.pendingCount, 317);
+  assert.equal(daily.projectedDate, L.addDaysISO("2026-12-27", 316));
+  assert.equal(daily.suggestMultiplePerPeriod, false);
+  const weekly = L.rhythmProjection(ch, "2026-12-27", "semanal");
+  assert.equal(weekly.projectedDate, L.addDaysISO("2026-12-21", 316 * 7));
+  const monthly = L.rhythmProjection(ch, "2026-12-27", "mensal");
+  assert.equal(monthly.projectedDate, "2053-04-01"); // 317 meses a partir de dez/2026
+  assert.equal(monthly.suggestMultiplePerPeriod, true);
+  assert.ok(monthly.yearsApprox > 26);
+  // já guardou no período: próximo quadradinho só no período seguinte
+  const ch2 = L.applyDeposit(ch, 0, { date: "2026-12-27", place: "Conta", note: "" });
+  assert.equal(L.rhythmProjection(ch2, "2026-12-27", "diario").projectedDate,
+    L.addDaysISO("2026-12-27", 316));
+});
+
+test("ritmo: depósitos por período para bater a data alvo", () => {
+  const ch = L.defaultChallenge("2026-12-27"); // alvo padrão +317 dias
+  const daily = L.depositsPerPeriodNeeded(ch, "2026-12-27", "diario");
+  assert.equal(daily.perPeriod, 1);
+  const monthly = L.depositsPerPeriodNeeded(ch, "2026-12-27", "mensal");
+  assert.ok(monthly.periodsAvailable >= 11 && monthly.periodsAvailable <= 12);
+  assert.ok(monthly.perPeriod >= 27);
+  const overdue = L.depositsPerPeriodNeeded(
+    { ...ch, targetDate: "2026-12-01" }, "2026-12-27", "mensal");
+  assert.equal(overdue.overdue, true);
+  assert.equal(L.depositsPerPeriodNeeded({ ...ch, targetDate: null }, "2026-12-27", "diario"), null);
+});
+
+test("ritmo: trocar o ritmo não altera depósitos nem histórico", () => {
+  let state = L.initialState("2026-12-27");
+  state.challenges[0] = L.applyDeposit(state.challenges[0], 3,
+    { date: "2026-12-26", place: "Caixinha", note: "teste" });
+  const before = JSON.stringify(state.challenges);
+  for (const rhythm of ["semanal", "mensal", "diario"]) {
+    state.settings.rhythm = rhythm;
+    const restored = L.parseBackup(L.serializeBackup(state)).state;
+    assert.equal(restored.settings.rhythm, rhythm);
+    assert.equal(JSON.stringify(restored.challenges), before);
+  }
+});
+
+/* ---------- v1.1.0: contas cadastradas ---------- */
+
+test("contas: cadastrar, principal única, editar e tornar principal", () => {
+  let result = L.addAccount([], { name: "Caixinha do Nubank", bank: "Nubank", type: "Caixinha", lastDigits: "1234" }, "conta-1");
+  assert.equal(result.ok, true);
+  assert.equal(result.account.primary, true); // primeira vira principal
+  let accounts = result.accounts;
+  result = L.addAccount(accounts, { name: "Poupança CEF", type: "Poupança", primary: true }, "conta-2");
+  accounts = result.accounts;
+  assert.equal(accounts.filter((a) => a.primary).length, 1);
+  assert.equal(L.primaryAccount(accounts).id, "conta-2");
+  accounts = L.setPrimaryAccount(accounts, "conta-1");
+  assert.equal(L.primaryAccount(accounts).id, "conta-1");
+  result = L.updateAccount(accounts, "conta-2",
+    { name: "Poupança da Caixa", bank: "Caixa", type: "Poupança", lastDigits: "9876", note: "reserva" });
+  assert.equal(result.ok, true);
+  const edited = result.accounts.find((a) => a.id === "conta-2");
+  assert.equal(edited.name, "Poupança da Caixa");
+  assert.equal(edited.lastDigits, "9876");
+  assert.equal(L.primaryAccount(result.accounts).id, "conta-1"); // principal preservada
+});
+
+test("contas: últimos dígitos inválidos e apelido vazio são rejeitados", () => {
+  for (const bad of ["12345", "12345678", "12a4", "1234-5", "senha"]) {
+    const r = L.addAccount([], { name: "Conta", lastDigits: bad }, "x");
+    assert.equal(r.ok, false, bad);
+    assert.match(r.error, /4 números/);
+  }
+  assert.equal(L.addAccount([], { name: "  " }, "x").ok, false);
+  assert.equal(L.addAccount([], { name: "Ok", lastDigits: "" }, "x").ok, true);
+  assert.equal(L.addAccount([], { name: "Ok", lastDigits: "42" }, "x").ok, true);
+});
+
+test("contas: total por conta e exclusão preservando o histórico", () => {
+  let accounts = L.addAccount([], { name: "Caixinha", type: "Caixinha" }, "conta-1").accounts;
+  accounts = L.addAccount(accounts, { name: "CDB", type: "CDB" }, "conta-2").accounts;
+  let ch = L.defaultChallenge("2026-12-01");
+  ch = L.applyDeposit(ch, 0, { date: "2026-12-02", place: "Caixinha", note: "", accountId: "conta-1", accountName: "Caixinha" });
+  ch = L.applyDeposit(ch, 1, { date: "2026-12-03", place: "CDB", note: "", accountId: "conta-2", accountName: "CDB" });
+  ch = L.applyDeposit(ch, 2, { date: "2026-12-04", place: "Conta", note: "" }); // sem conta
+  let totals = L.accountTotals([ch], accounts);
+  assert.deepEqual(totals.byAccount["conta-1"], { count: 1, totalCents: 10 });
+  assert.deepEqual(totals.byAccount["conta-2"], { count: 1, totalCents: 50 });
+  assert.deepEqual(totals.unlinked, { count: 1, totalCents: 90 });
+
+  const removed = L.removeAccount(accounts, [ch], "conta-1");
+  assert.equal(removed.accounts.length, 1);
+  const history = L.depositList(removed.challenges[0]);
+  assert.equal(history.length, 3); // nenhum depósito apagado
+  const orphan = history.find((d) => d.index === 0);
+  assert.equal(orphan.accountId, null);
+  assert.equal(orphan.accountName, "Caixinha"); // registro histórico mantido
+  totals = L.accountTotals(removed.challenges, removed.accounts);
+  assert.deepEqual(totals.unlinked, { count: 2, totalCents: 100 });
+});
+
+/* ---------- v1.1.0: backup novo e antigo ---------- */
+
+test("backup novo inclui ritmo e contas; antigo importa com padrões", () => {
+  let state = L.initialState("2026-12-27");
+  state.settings.rhythm = "semanal";
+  state.accounts = L.addAccount([], { name: "Caixinha", type: "Caixinha", lastDigits: "1234" }, "conta-1").accounts;
+  state.challenges[0] = L.applyDeposit(state.challenges[0], 0,
+    { date: "2026-12-27", place: "Caixinha", note: "", accountId: "conta-1", accountName: "Caixinha" });
+  const restored = L.parseBackup(L.serializeBackup(state)).state;
+  assert.equal(restored.settings.rhythm, "semanal");
+  assert.equal(restored.accounts.length, 1);
+  assert.equal(restored.accounts[0].primary, true);
+  assert.equal(L.depositList(restored.challenges[0])[0].accountId, "conta-1");
+
+  // backup da v1.0.0: sem accounts, sem rhythm, depósito só com place
+  const oldBackup = JSON.stringify({
+    app: "cofre-317", version: 1, exportedAt: "2026-12-26T12:00:00",
+    state: {
+      challenges: [{
+        id: "desafio-317", name: "Desafio Cofre 317", color: "#0b5d3b",
+        firstCents: 10, stepCents: 40, count: 317,
+        startDate: "2026-12-26", targetDate: "2027-11-08", archived: false,
+        createdAt: "2026-12-26",
+        deposits: { "0": { date: "2026-12-26", place: "Caixinha", note: "começo" } }
+      }],
+      activeId: "desafio-317",
+      settings: { theme: "claro", density: "confortavel", quickMode: false,
+        lastPlace: "Caixinha", reminderEnabled: false, reminderTime: "19:00",
+        lastRemindedDate: null, seenAchievements: {} }
+    }
+  });
+  const migrated = L.parseBackup(oldBackup).state;
+  assert.equal(migrated.settings.rhythm, "diario");
+  assert.deepEqual(migrated.accounts, []);
+  const dep = L.depositList(migrated.challenges[0])[0];
+  assert.equal(dep.place, "Caixinha"); // texto livre antigo continua
+  assert.equal(dep.accountId, null);
+  assert.equal(dep.accountName, "");
+  assert.equal(L.challengeStats(migrated.challenges[0]).savedCents, 10);
+});
+
+test("backup com conta inválida ou vínculo quebrado é saneado", () => {
+  const state = L.initialState("2026-12-27");
+  const raw = JSON.parse(L.serializeBackup(state));
+  raw.state.accounts = [
+    { id: "ok", name: "Boa", type: "CDB", lastDigits: "1234", primary: true },
+    { id: "ruim", name: "Ruim", type: "CDB", lastDigits: "12345678", primary: true },
+    { id: "ok", name: "Duplicada", type: "Outro" }
+  ];
+  raw.state.challenges[0].deposits = {
+    "0": { date: "2026-12-27", place: "CDB", note: "", accountId: "fantasma", accountName: "Conta antiga" }
+  };
+  const restored = L.parseBackup(JSON.stringify(raw)).state;
+  assert.equal(restored.accounts.length, 1);
+  assert.equal(restored.accounts[0].id, "ok");
+  const dep = L.depositList(restored.challenges[0])[0];
+  assert.equal(dep.accountId, null); // vínculo quebrado cai
+  assert.equal(dep.accountName, "Conta antiga"); // registro fica
+});

@@ -16,7 +16,7 @@ não usa a marca PrevTech.
 
 ## Preço e licença (decidido em 26/12/2026)
 
-- **R$ 39 no Pix direto** e **R$ 49,90 no Mercado Livre** (preço do anúncio,
+- **R$ 39 no Pix direto** e **R$ 54,90 no Mercado Livre** Premium (preço do anúncio,
   não fica escrito dentro do aplicativo).
 - Ativação por código **COFR-XXXX-XXXX-XXXX**, validado no servidor de
   licenças existente (`https://prevtech-license-server.onrender.com`),
@@ -25,25 +25,24 @@ não usa a marca PrevTech.
 - Acesso pensado para **36 meses em até 2 aparelhos** (celular + computador).
 - Sem código de demonstração embutido.
 
-### ⚠️ Pendência antes de vender
-
-O produto **ainda não está registrado no servidor de licenças em produção**,
-então a ativação real **vai falhar por enquanto** — isso é esperado nesta etapa.
-Falta, com aprovação do Domingos:
-
-1. Registrar o produto `cofre-317` (prefixo `COFR`, 36 meses, 2 aparelhos)
-   no license-server e publicar.
-2. Gerar um código de teste, ativar no celular e no computador, revogar depois.
-3. Publicar esta pasta no GitHub Pages (repositório novo).
-4. Criar o anúncio no Mercado Livre (kit de imagens sem dados de contato).
+Publicado em https://domingos-neto.github.io/cofre-317/ (repositório
+`Domingos-Neto/cofre-317`), produto registrado no servidor de licenças e
+testado em produção pelo Domingos em 26/12/2026.
 
 ## O que o aplicativo faz
 
 - **Início:** total guardado, falta, percentual, X de 317, barra de progresso,
-  data alvo, quanto guardar por dia/semana/mês, sequência de dias, botão
-  "Guardar hoje", instalar, gráficos SVG de evolução acumulada e depósitos
-  por mês, projeção pelo ritmo dos últimos 30 dias (sem base suficiente, ele
-  diz isso em vez de inventar número).
+  data alvo, quanto guardar por dia/semana/mês, instalar, gráficos SVG de
+  evolução acumulada e depósitos por mês, projeção pelo ritmo dos últimos
+  30 dias (sem base suficiente, ele diz isso em vez de inventar número).
+- **Ritmo de economia (v1.1.0):** a pessoa escolhe guardar **diário, semanal
+  ou mensal** (Ajustes ou no próprio painel; padrão diário). O painel mostra
+  a meta do período atual (já guardou ou ainda falta), o próximo depósito
+  previsto, a sequência contada em dias/semanas/meses, quantos depósitos por
+  período faltam para bater a data alvo e a estimativa de término pelo ritmo
+  escolhido (1 quadradinho por período; no mensal ele sugere pintar mais de
+  um por mês). O botão vira "Guardar hoje / esta semana / este mês" e o
+  lembrete local respeita o período. Trocar o ritmo não altera depósitos.
 - **Tabela:** 317 quadradinhos tocáveis (4–5 colunas no celular, 10 em telas
   maiores, densidade alternável), confirmação com data, onde guardou
   (Caixinha/CDB/Poupança/Conta/Dinheiro vivo/Outro) e observação; modo rápido
@@ -57,15 +56,23 @@ Falta, com aprovação do Domingos:
 - **Desafios personalizados:** vários desafios, criar com prévia (maior
   depósito, média, total), editar, arquivar, excluir, alternar e reiniciar —
   sempre com confirmação onde apaga dados. O desafio 317 já vem pronto.
-- **Histórico:** mais recente primeiro, filtro por mês e local, total do
-  período, editar/excluir refletindo em tabela, totais e gráficos.
+- **Minhas contas (v1.1.0):** cadastro opcional das contas onde o dinheiro
+  fica (apelido, banco, tipo, últimos 4 dígitos no máximo e observação),
+  com conta principal pré-escolhida ao guardar. É só um lembrete: o app não
+  acessa banco nem movimenta dinheiro, e avisa para nunca cadastrar número
+  completo, senha ou chave. Cada conta mostra total guardado e quantidade
+  de depósitos; excluir a conta não apaga depósitos — eles mantêm o nome
+  dela no histórico como registro.
+- **Histórico:** mais recente primeiro, filtro por mês, local e conta, total
+  do período, editar/excluir refletindo em tabela, totais e gráficos.
 - **Conquistas:** primeiro depósito, 10 quadradinhos, 25/50/75/100%
   (respeita `prefers-reduced-motion`), tela de conclusão com total, tempo,
   média/dia, compartilhar/arquivar/começar outro.
 - **Compartilhar/imprimir:** imagem PNG do progresso (canvas) via Web Share
   API ou download; tabela imprimível A4 com valores e espaço para marcar.
-- **Ajustes:** tema claro/escuro/automático, lembrete diário local, backup
-  JSON exportar/importar com validação e confirmação, apagar tudo com
+- **Ajustes:** ritmo de economia, minhas contas, tema claro/escuro/automático,
+  lembrete local, backup JSON exportar/importar com validação e confirmação
+  (inclui ritmo e contas; backup antigo importa com padrões), apagar tudo com
   confirmação reforçada (digitar APAGAR), instalar, versão e privacidade.
 
 ## Estrutura de arquivos
@@ -98,11 +105,9 @@ python3 -m http.server 8000
 Abra `http://localhost:8000` no navegador (no celular, use o IP do
 computador na mesma rede Wi-Fi, ex.: `http://192.168.0.10:8000`).
 
-Você verá a **tela de ativação**. Como o produto ainda não existe no
-servidor em produção, nenhum código ativa por enquanto. Para testar o
-aplicativo completo antes disso, rode o license-server localmente já com o
-produto `cofre-317` registrado (etapa seguinte) e abra a página apontando
-para ele:
+Você verá a **tela de ativação** (o produto já está registrado no servidor
+oficial). Para testar contra um license-server local, abra a página
+apontando para ele:
 
 ```
 http://localhost:8000/?api=http://localhost:3333
@@ -120,7 +125,7 @@ os dados do site no navegador).
    caminhos do app são relativos (`start_url: "."`, `scope: "."`), então
    funciona em subpasta sem ajuste.
 4. Ao publicar uma versão nova, aumente a versão do cache em `sw.js`
-   (`cofre-317-shell-v1` → `v2`...). Quem já usa vê o aviso
+   (`cofre-317-shell-v2` → `v3`...). Quem já usa vê o aviso
    "Tem uma versão nova" com botão de atualizar; os dados não são apagados.
 
 ## Instalar no Android e no iPhone
@@ -148,12 +153,12 @@ os dados do site no navegador).
 - Como os dados são locais, limpar os dados do navegador/aplicativo apaga o
   progresso se não houver backup — o texto de Ajustes avisa isso.
 
-## Limitação do lembrete diário
+## Limitação do lembrete local
 
 O lembrete é **local** (Notification API do próprio aparelho), sem servidor
 de push: ele aparece no horário escolhido se o aplicativo estiver aberto,
 ou ao abrir o aplicativo depois do horário, e só se ainda não houver
-depósito no dia. No Android instalado ele se comporta bem; no iPhone,
+depósito no período do ritmo escolhido (dia, semana ou mês). No Android instalado ele se comporta bem; no iPhone,
 notificações de PWA exigem o app adicionado à Tela de Início e mesmo assim
 podem não disparar com o app fechado. A permissão de notificação só é
 pedida quando a pessoa liga o lembrete.
@@ -168,4 +173,8 @@ Cobrem: os 317 valores (primeiro 10 centavos, último 12650, total 2006610 =
 R$ 20.066,10), desafio personalizado, marcar/desmarcar, sugestão sem
 ultrapassar o disponível em todas as estratégias (incl. soma exata e valor
 menor que o menor pendente), round-trip de backup, persistência do estado
-serializado, formatação pt-BR, ritmo, sequência, projeção e conquistas.
+serializado, formatação pt-BR, ritmo para a data alvo, sequência, projeção,
+conquistas, ritmo de economia diário/semanal/mensal (período, sequência,
+projeção e troca sem perda), contas cadastradas (CRUD, principal, total por
+conta, exclusão preservando o histórico, últimos dígitos inválidos
+rejeitados) e backup novo/antigo.

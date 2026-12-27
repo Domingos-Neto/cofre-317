@@ -6,6 +6,8 @@
   "use strict";
 
   var PLACES = ["Caixinha", "CDB", "Poupança", "Conta", "Dinheiro vivo", "Outro"];
+  var RHYTHMS = ["diario", "semanal", "mensal"];
+  var ACCOUNT_TYPES = ["Conta corrente", "Poupança", "Caixinha", "CDB", "Dinheiro vivo", "Outro"];
   var STRATEGIES = ["livre", "menores", "maiores", "equilibrada", "aleatoria"];
   var MAX_SUGGESTION = 6;
 
@@ -122,7 +124,9 @@
         valueCents: values[idx],
         date: dep.date || "",
         place: dep.place || "Outro",
-        note: dep.note || ""
+        note: dep.note || "",
+        accountId: dep.accountId || null,
+        accountName: dep.accountName || ""
       };
     }).sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1; /* recente primeiro */
@@ -159,7 +163,9 @@
     copy.deposits[String(index)] = {
       date: deposit.date,
       place: PLACES.indexOf(deposit.place) !== -1 ? deposit.place : "Outro",
-      note: String(deposit.note || "").slice(0, 200)
+      note: String(deposit.note || "").slice(0, 200),
+      accountId: deposit.accountId ? String(deposit.accountId).slice(0, 80) : null,
+      accountName: String(deposit.accountName || "").slice(0, 80)
     };
     return copy;
   }
@@ -455,12 +461,283 @@
     };
   }
 
+
+  /* ---------- ritmo de economia: diário / semanal / mensal ---------- */
+
+  function normalizeRhythm(rhythm) {
+    return RHYTHMS.indexOf(rhythm) !== -1 ? rhythm : "diario";
+  }
+
+  /* Início do período que contém a data. Semana começa na segunda-feira. */
+  function periodStartISO(dateISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    if (rhythm === "mensal") return String(dateISO).slice(0, 8) + "01";
+    if (rhythm === "semanal") {
+      var d = parseISODate(dateISO);
+      var dow = (d.getDay() + 6) % 7; /* segunda = 0 */
+      return addDaysISO(dateISO, -dow);
+    }
+    return String(dateISO).slice(0, 10);
+  }
+
+  function addMonthsISO(iso, months) {
+    var d = parseISODate(iso);
+    var day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + months);
+    var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+    return toISODate(d);
+  }
+
+  function addPeriodsISO(iso, rhythm, periods) {
+    rhythm = normalizeRhythm(rhythm);
+    if (rhythm === "mensal") return addMonthsISO(iso, periods);
+    return addDaysISO(iso, periods * (rhythm === "semanal" ? 7 : 1));
+  }
+
+  function periodRange(dateISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    var start = periodStartISO(dateISO, rhythm);
+    var nextStart = addPeriodsISO(start, rhythm, 1);
+    return { start: start, end: addDaysISO(nextStart, -1), nextStart: nextStart };
+  }
+
+  /* Depósitos do período atual + próximo depósito previsto. */
+  function periodStatus(challenge, todayISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    var range = periodRange(todayISO, rhythm);
+    var inPeriod = depositList(challenge).filter(function (d) {
+      return d.date >= range.start && d.date <= range.end;
+    });
+    var done = inPeriod.length > 0;
+    return {
+      rhythm: rhythm,
+      start: range.start,
+      end: range.end,
+      count: inPeriod.length,
+      totalCents: inPeriod.reduce(function (acc, d) { return acc + d.valueCents; }, 0),
+      done: done,
+      /* já guardou no período: próximo é no período seguinte;
+         ainda não: o previsto é agora (hoje), até o fim do período */
+      nextDate: done ? range.nextStart : todayISO,
+      deadline: range.end
+    };
+  }
+
+  /* Sequência de períodos seguidos com depósito (atual ou anterior). */
+  function streakPeriods(challenge, todayISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    var starts = {};
+    Object.keys(challenge.deposits || {}).forEach(function (k) {
+      var d = challenge.deposits[k] && challenge.deposits[k].date;
+      if (d) starts[periodStartISO(d, rhythm)] = true;
+    });
+    var cursor = periodStartISO(todayISO, rhythm);
+    if (!starts[cursor]) {
+      cursor = addPeriodsISO(cursor, rhythm, -1);
+      if (!starts[cursor]) return 0;
+    }
+    var streak = 0;
+    while (starts[cursor]) {
+      streak++;
+      cursor = addPeriodsISO(cursor, rhythm, -1);
+    }
+    return streak;
+  }
+
+  /* Estimativa pelo ritmo escolhido: 1 quadradinho por período.
+     É estimativa do plano, não previsão do comportamento real. */
+  function rhythmProjection(challenge, todayISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    var stats = challengeStats(challenge);
+    if (stats.complete) return { complete: true, rhythm: rhythm, pendingCount: 0 };
+    var status = periodStatus(challenge, todayISO, rhythm);
+    var firstOffset = status.done ? 1 : 0;
+    var lastOffset = firstOffset + stats.pendingCount - 1;
+    var projectedDate = addPeriodsISO(status.start, rhythm, lastOffset);
+    return {
+      complete: false,
+      rhythm: rhythm,
+      pendingCount: stats.pendingCount,
+      periodsLeft: lastOffset + 1,
+      projectedDate: projectedDate,
+      /* mensal 1x/mês demora anos: vale sugerir vários por mês */
+      suggestMultiplePerPeriod: rhythm === "mensal" && stats.pendingCount > 12,
+      yearsApprox: rhythm === "mensal" ? Math.round((stats.pendingCount / 12) * 10) / 10 : null
+    };
+  }
+
+  /* Quantos depósitos por período para terminar até a data alvo. */
+  function depositsPerPeriodNeeded(challenge, todayISO, rhythm) {
+    rhythm = normalizeRhythm(rhythm);
+    var stats = challengeStats(challenge);
+    if (!challenge.targetDate || stats.complete) return null;
+    if (challenge.targetDate < todayISO) {
+      return { overdue: true, periodsAvailable: 0, perPeriod: stats.pendingCount };
+    }
+    var start = periodStartISO(todayISO, rhythm);
+    var targetStart = periodStartISO(challenge.targetDate, rhythm);
+    var periods = 1;
+    var cursor = start;
+    while (cursor < targetStart && periods < 100000) {
+      cursor = addPeriodsISO(cursor, rhythm, 1);
+      periods++;
+    }
+    return {
+      overdue: false,
+      periodsAvailable: periods,
+      perPeriod: Math.ceil(stats.pendingCount / periods)
+    };
+  }
+
+  /* ---------- contas cadastradas (só lembrete) ---------- */
+
+  /* Valida os campos de uma conta. Últimos dígitos: opcionais, no
+     máximo 4 e só números — nunca número completo, senha ou chave. */
+  function validateAccountInput(input) {
+    input = input || {};
+    var name = String(input.name || "").trim().slice(0, 80);
+    if (!name) return { ok: false, error: "Dê um apelido à conta, como “Caixinha do Nubank”." };
+    var lastDigits = String(input.lastDigits || "").trim();
+    if (lastDigits && !/^\d{1,4}$/.test(lastDigits)) {
+      return {
+        ok: false,
+        error: "Nos últimos dígitos, coloque no máximo 4 números — nunca o número completo da conta, senha ou chave."
+      };
+    }
+    return {
+      ok: true,
+      account: {
+        name: name,
+        bank: String(input.bank || "").trim().slice(0, 60),
+        type: ACCOUNT_TYPES.indexOf(input.type) !== -1 ? input.type : "Outro",
+        lastDigits: lastDigits,
+        note: String(input.note || "").slice(0, 120),
+        primary: !!input.primary
+      }
+    };
+  }
+
+  function sanitizeAccount(a) {
+    if (!a || typeof a !== "object" || typeof a.id !== "string" || !a.id) return null;
+    var checked = validateAccountInput(a);
+    if (!checked.ok) return null;
+    checked.account.id = String(a.id).slice(0, 80);
+    return checked.account;
+  }
+
+  /* Lista limpa: ids únicos e no máximo uma conta principal. */
+  function sanitizeAccounts(list) {
+    var seen = {};
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (a) {
+      var clean = sanitizeAccount(a);
+      if (!clean || seen[clean.id]) return;
+      seen[clean.id] = true;
+      out.push(clean);
+    });
+    var primarySeen = false;
+    out.forEach(function (a) {
+      if (a.primary && primarySeen) a.primary = false;
+      if (a.primary) primarySeen = true;
+    });
+    if (out.length && !primarySeen) out[0].primary = true;
+    return out;
+  }
+
+  function primaryAccount(accounts) {
+    var list = accounts || [];
+    return list.filter(function (a) { return a.primary; })[0] || list[0] || null;
+  }
+
+  function addAccount(accounts, input, id) {
+    var checked = validateAccountInput(input);
+    if (!checked.ok) return { ok: false, error: checked.error, accounts: accounts || [] };
+    var account = checked.account;
+    account.id = String(id || ("conta-" + Date.now().toString(36))).slice(0, 80);
+    var list = (accounts || []).slice();
+    if (!list.length) account.primary = true;
+    if (account.primary) list = list.map(function (a) {
+      var copy = Object.assign({}, a); copy.primary = false; return copy;
+    });
+    list.push(account);
+    return { ok: true, account: account, accounts: list };
+  }
+
+  function updateAccount(accounts, id, input) {
+    var checked = validateAccountInput(input);
+    if (!checked.ok) return { ok: false, error: checked.error, accounts: accounts || [] };
+    var found = false;
+    var list = (accounts || []).map(function (a) {
+      if (a.id !== id) return a;
+      found = true;
+      var updated = checked.account;
+      updated.id = a.id;
+      return updated;
+    });
+    if (!found) return { ok: false, error: "Conta não encontrada.", accounts: accounts || [] };
+    if (checked.account.primary) {
+      list = list.map(function (a) {
+        if (a.id === id) return a;
+        var copy = Object.assign({}, a); copy.primary = false; return copy;
+      });
+    }
+    return { ok: true, accounts: sanitizeAccounts(list) };
+  }
+
+  function setPrimaryAccount(accounts, id) {
+    return (accounts || []).map(function (a) {
+      var copy = Object.assign({}, a);
+      copy.primary = a.id === id;
+      return copy;
+    });
+  }
+
+  /* Excluir conta NÃO apaga depósitos: cada depósito vinculado mantém
+     o nome da conta como registro histórico (snapshot) e perde o vínculo. */
+  function removeAccount(accounts, challenges, id) {
+    var account = (accounts || []).filter(function (a) { return a.id === id; })[0] || null;
+    var remaining = sanitizeAccounts((accounts || []).filter(function (a) { return a.id !== id; }));
+    var updatedChallenges = (challenges || []).map(function (ch) {
+      var copy = JSON.parse(JSON.stringify(ch));
+      Object.keys(copy.deposits || {}).forEach(function (key) {
+        var dep = copy.deposits[key];
+        if (dep && dep.accountId === id) {
+          dep.accountName = dep.accountName || (account ? account.name : "");
+          dep.accountId = null;
+        }
+      });
+      return copy;
+    });
+    return { accounts: remaining, challenges: updatedChallenges, removed: account };
+  }
+
+  /* Total guardado por conta (soma dos depósitos vinculados, todos os desafios). */
+  function accountTotals(challenges, accounts) {
+    var totals = {};
+    (accounts || []).forEach(function (a) { totals[a.id] = { count: 0, totalCents: 0 }; });
+    var unlinked = { count: 0, totalCents: 0 };
+    (challenges || []).forEach(function (ch) {
+      depositList(ch).forEach(function (d) {
+        if (d.accountId && totals[d.accountId]) {
+          totals[d.accountId].count++;
+          totals[d.accountId].totalCents += d.valueCents;
+        } else {
+          unlinked.count++;
+          unlinked.totalCents += d.valueCents;
+        }
+      });
+    });
+    return { byAccount: totals, unlinked: unlinked };
+  }
+
   /* ---------- backup ---------- */
 
   function serializeBackup(state, exportedAtISO) {
     return JSON.stringify({
       app: "cofre-317",
-      version: 1,
+      version: 2,
       exportedAt: exportedAtISO || null,
       state: state
     }, null, 2);
@@ -476,7 +753,7 @@
       c.deposits && typeof c.deposits === "object" && !Array.isArray(c.deposits);
   }
 
-  function sanitizeChallenge(c) {
+  function sanitizeChallenge(c, accountIds) {
     var deposits = {};
     Object.keys(c.deposits).forEach(function (key) {
       var idx = Number(key);
@@ -486,7 +763,11 @@
       deposits[String(idx)] = {
         date: dep.date,
         place: PLACES.indexOf(dep.place) !== -1 ? dep.place : "Outro",
-        note: String(dep.note || "").slice(0, 200)
+        note: String(dep.note || "").slice(0, 200),
+        /* vínculo só se a conta existe; o nome fica como registro histórico */
+        accountId: (dep.accountId && accountIds && accountIds[dep.accountId])
+          ? String(dep.accountId).slice(0, 80) : null,
+        accountName: String(dep.accountName || "").slice(0, 80)
       };
     });
     return {
@@ -516,7 +797,12 @@
     if (data.state.challenges.length === 0 || !data.state.challenges.every(isValidChallenge)) {
       throw new Error("O backup está incompleto ou danificado. Nenhum dado foi alterado.");
     }
-    var challenges = data.state.challenges.map(sanitizeChallenge);
+    var accounts = sanitizeAccounts(data.state.accounts);
+    var accountIds = {};
+    accounts.forEach(function (a) { accountIds[a.id] = true; });
+    var challenges = data.state.challenges.map(function (c) {
+      return sanitizeChallenge(c, accountIds);
+    });
     var activeId = challenges.some(function (c) { return c.id === data.state.activeId; })
       ? data.state.activeId : challenges[0].id;
     var settings = (data.state.settings && typeof data.state.settings === "object")
@@ -524,15 +810,18 @@
     return {
       state: {
         challenges: challenges,
+        accounts: accounts,
         activeId: activeId,
         settings: {
           theme: ["claro", "escuro", "automatico"].indexOf(settings.theme) !== -1 ? settings.theme : "automatico",
           density: settings.density === "compacta" ? "compacta" : "confortavel",
           quickMode: !!settings.quickMode,
+          rhythm: normalizeRhythm(settings.rhythm),
           lastPlace: PLACES.indexOf(settings.lastPlace) !== -1 ? settings.lastPlace : "Caixinha",
           reminderEnabled: !!settings.reminderEnabled,
           reminderTime: /^\d{2}:\d{2}$/.test(String(settings.reminderTime || "")) ? settings.reminderTime : "19:00",
           lastRemindedDate: settings.lastRemindedDate || null,
+          lastRemindedPeriod: settings.lastRemindedPeriod || null,
           seenAchievements: (settings.seenAchievements && typeof settings.seenAchievements === "object")
             ? settings.seenAchievements : {}
         }
@@ -544,15 +833,18 @@
     var challenge = defaultChallenge(todayISO);
     return {
       challenges: [challenge],
+      accounts: [],
       activeId: challenge.id,
       settings: {
         theme: "automatico",
         density: "confortavel",
         quickMode: false,
+        rhythm: "diario",
         lastPlace: "Caixinha",
         reminderEnabled: false,
         reminderTime: "19:00",
         lastRemindedDate: null,
+        lastRemindedPeriod: null,
         seenAchievements: {}
       }
     };
@@ -560,6 +852,8 @@
 
   var api = {
     PLACES: PLACES,
+    RHYTHMS: RHYTHMS,
+    ACCOUNT_TYPES: ACCOUNT_TYPES,
     STRATEGIES: STRATEGIES,
     MAX_SUGGESTION: MAX_SUGGESTION,
     ACHIEVEMENTS: ACHIEVEMENTS,
@@ -589,6 +883,23 @@
     cumulativeSeries: cumulativeSeries,
     unlockedAchievements: unlockedAchievements,
     suggestSquares: suggestSquares,
+    normalizeRhythm: normalizeRhythm,
+    periodStartISO: periodStartISO,
+    addMonthsISO: addMonthsISO,
+    addPeriodsISO: addPeriodsISO,
+    periodRange: periodRange,
+    periodStatus: periodStatus,
+    streakPeriods: streakPeriods,
+    rhythmProjection: rhythmProjection,
+    depositsPerPeriodNeeded: depositsPerPeriodNeeded,
+    validateAccountInput: validateAccountInput,
+    sanitizeAccounts: sanitizeAccounts,
+    primaryAccount: primaryAccount,
+    addAccount: addAccount,
+    updateAccount: updateAccount,
+    setPrimaryAccount: setPrimaryAccount,
+    removeAccount: removeAccount,
+    accountTotals: accountTotals,
     serializeBackup: serializeBackup,
     parseBackup: parseBackup,
     initialState: initialState

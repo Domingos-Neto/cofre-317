@@ -6,7 +6,7 @@
    IndexedDB e não são tocados por atualizações.
    Ao publicar uma versão nova, aumente o número da versão do cache. */
 
-const CACHE_NAME = "cofre-317-shell-v1";
+const CACHE_NAME = "cofre-317-shell-v2";
 const SHELL = [
   "./",
   "index.html",

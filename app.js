@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.0.0";
+  var APP_VERSION = "1.1.0";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -155,7 +155,7 @@
   var state = null;
   var currentView = "inicio";
   var tableFilter = { status: "todos", band: "todas", search: "" };
-  var historyFilter = { month: "todos", place: "todos" };
+  var historyFilter = { month: "todos", place: "todos", account: "todas" };
   var deferredInstall = null;
 
   function todayISO() { return L.toISODate(new Date()); }
@@ -180,6 +180,77 @@
   }
   function pct(value) {
     return value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
+  }
+
+  /* ---------------- ritmo de economia e contas ---------------- */
+  var RHYTHM_INFO = {
+    diario: { name: "Diário", period: "hoje", periodNoun: "dia", plural: "dias",
+      saveLabel: "Guardar hoje", streakLabel: "sequência de dias com depósito" },
+    semanal: { name: "Semanal", period: "esta semana", periodNoun: "semana", plural: "semanas",
+      saveLabel: "Guardar esta semana", streakLabel: "sequência de semanas com depósito" },
+    mensal: { name: "Mensal", period: "este mês", periodNoun: "mês", plural: "meses",
+      saveLabel: "Guardar este mês", streakLabel: "sequência de meses com depósito" }
+  };
+  function rhythm() { return L.normalizeRhythm(state && state.settings.rhythm); }
+  function rhythmInfo() { return RHYTHM_INFO[rhythm()]; }
+  function accounts() { return state.accounts || []; }
+  function accountById(id) {
+    return accounts().filter(function (a) { return a.id === id; })[0] || null;
+  }
+  function accountLabel(account) {
+    if (!account) return "";
+    var label = account.name;
+    if (account.bank) label += " · " + account.bank;
+    if (account.lastDigits) label += " · final " + account.lastDigits;
+    return label;
+  }
+  /* Nome da conta de um depósito: vínculo atual ou registro histórico. */
+  function depositAccountName(dep) {
+    var account = dep && dep.accountId ? accountById(dep.accountId) : null;
+    if (account) return account.name;
+    return (dep && dep.accountName) || "";
+  }
+  /* Opções do seletor de conta. selectedId null = sem conta;
+     snapshotName preserva registro de conta excluída. */
+  function accountOptions(selectedId, snapshotName) {
+    var html = '<option value=""' + (!selectedId && !snapshotName ? " selected" : "") +
+      ">Sem conta (só o lugar abaixo)</option>";
+    if (!selectedId && snapshotName) {
+      html += '<option value="__snapshot" selected>Registro anterior: ' + esc(snapshotName) + "</option>";
+    }
+    html += accounts().map(function (a) {
+      return '<option value="' + esc(a.id) + '"' + (a.id === selectedId ? " selected" : "") + ">" +
+        esc(accountLabel(a)) + (a.primary ? " (principal)" : "") + "</option>";
+    }).join("");
+    return html;
+  }
+  /* Lê o seletor de conta devolvendo {accountId, accountName}. */
+  function readAccountSelection(selectEl, snapshotName) {
+    var value = selectEl ? selectEl.value : "";
+    if (value === "__snapshot") return { accountId: null, accountName: snapshotName || "" };
+    var account = value ? accountById(value) : null;
+    return account
+      ? { accountId: account.id, accountName: account.name }
+      : { accountId: null, accountName: "" };
+  }
+  function rhythmChipsHtml(idPrefix) {
+    return '<div class="chip-row" role="group" aria-label="Ritmo de economia">' +
+      L.RHYTHMS.map(function (r) {
+        return '<button type="button" class="chip" data-rhythm="' + r + '" aria-pressed="' +
+          (rhythm() === r) + '">' + RHYTHM_INFO[r].name + "</button>";
+      }).join("") + "</div>";
+  }
+  function bindRhythmChips() {
+    document.querySelectorAll("[data-rhythm]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (state.settings.rhythm === btn.dataset.rhythm) return;
+        state.settings.rhythm = btn.dataset.rhythm;
+        saveState();
+        render();
+        toast("Ritmo de economia: " + RHYTHM_INFO[btn.dataset.rhythm].name.toLowerCase() +
+          ". Seus depósitos continuam os mesmos.");
+      });
+    });
   }
 
   var toastTimer = null;
@@ -352,38 +423,76 @@
     var stats = L.challengeStats(ch);
     var pace = L.paceNeeded(stats.remainingCents, ch.targetDate, todayISO());
     var proj = L.projection(ch, todayISO());
-    var streak = L.streakDays(ch, todayISO());
+    var info = rhythmInfo();
+    var period = L.periodStatus(ch, todayISO(), rhythm());
+    var streak = L.streakPeriods(ch, todayISO(), rhythm());
+    var rhythmProj = L.rhythmProjection(ch, todayISO(), rhythm());
+    var perPeriodNeeded = L.depositsPerPeriodNeeded(ch, todayISO(), rhythm());
     var unlocked = L.unlockedAchievements(stats).map(function (a) { return a.id; });
+
+    var periodHtml;
+    if (stats.complete) {
+      periodHtml = "<p><strong>Desafio completo!</strong> Você juntou " + esc(L.formatBRL(stats.totalCents)) + ".</p>";
+    } else if (period.done) {
+      periodHtml = "<p>✅ Você já guardou <strong>" + info.period + "</strong>: " +
+        period.count + (period.count === 1 ? " depósito" : " depósitos") + " somando <strong>" +
+        esc(L.formatBRL(period.totalCents)) + "</strong>. Próximo depósito previsto: <strong>" +
+        esc(L.formatDateBR(period.nextDate)) + "</strong>.</p>";
+    } else {
+      periodHtml = "<p>Ainda falta guardar <strong>" + info.period + "</strong>" +
+        (rhythm() === "diario" ? "" : " (até " + esc(L.formatDateBR(period.deadline)) + ")") +
+        ". Um quadradinho já cumpre a meta do " + info.periodNoun + ".</p>";
+    }
 
     var paceHtml;
     if (stats.complete) {
-      paceHtml = "<p><strong>Desafio completo!</strong> Você juntou " + esc(L.formatBRL(stats.totalCents)) + ".</p>";
+      paceHtml = "";
     } else if (!ch.targetDate) {
-      paceHtml = '<p class="muted">Sem data alvo definida. Edite o desafio em Ajustes para ver quanto guardar por dia.</p>';
+      paceHtml = '<p class="muted">Sem data alvo definida. Edite o desafio em Ajustes para ver quanto guardar por ' +
+        info.periodNoun + ".</p>";
     } else if (pace.overdue) {
       paceHtml = "<p>A data alvo (" + esc(L.formatDateBR(ch.targetDate)) + ") já passou e faltam <strong>" +
         esc(L.formatBRL(stats.remainingCents)) + "</strong>. Que tal ajustar a data no desafio?</p>";
     } else {
+      var perPeriodValue = rhythm() === "diario" ? pace.perDayCents
+        : rhythm() === "semanal" ? pace.perWeekCents : pace.perMonthCents;
       paceHtml = "<p>Para terminar até <strong>" + esc(L.formatDateBR(ch.targetDate)) + "</strong> (" +
-        pace.days + (pace.days === 1 ? " dia" : " dias") + "), guarde em média:</p>" +
+        pace.days + (pace.days === 1 ? " dia" : " dias") + "), no ritmo " + info.name.toLowerCase() +
+        " são cerca de <strong>" + perPeriodNeeded.perPeriod +
+        (perPeriodNeeded.perPeriod === 1 ? " depósito" : " depósitos") + " por " + info.periodNoun +
+        "</strong>, somando em média <strong>" + esc(L.formatBRL(perPeriodValue)) + " por " +
+        info.periodNoun + "</strong>.</p>" +
         '<div class="stat-grid">' +
         '<div class="stat"><b>' + esc(L.formatBRL(pace.perDayCents)) + "</b><span>por dia</span></div>" +
         '<div class="stat"><b>' + esc(L.formatBRL(pace.perWeekCents)) + "</b><span>por semana</span></div>" +
         '<div class="stat"><b>' + esc(L.formatBRL(pace.perMonthCents)) + "</b><span>por mês</span></div>" +
-        '<div class="stat"><b>' + (streak > 0 ? streak + (streak === 1 ? " dia" : " dias") : "—") +
-        "</b><span>sequência com depósito</span></div></div>";
+        '<div class="stat"><b>' + (streak > 0 ? streak + " " + (streak === 1 ? info.periodNoun : info.plural) : "—") +
+        "</b><span>" + info.streakLabel + "</span></div></div>";
+    }
+
+    var rhythmProjHtml = "";
+    if (!stats.complete) {
+      rhythmProjHtml = "<p>Pelo ritmo escolhido (<strong>" + info.name.toLowerCase() +
+        "</strong>, 1 quadradinho por " + info.periodNoun + "), faltam " + rhythmProj.pendingCount +
+        " quadradinhos e a estimativa de terminar é <strong>" +
+        esc(L.formatDateBR(rhythmProj.projectedDate)) + "</strong>.</p>";
+      if (rhythmProj.suggestMultiplePerPeriod) {
+        rhythmProjHtml += '<p class="muted">Um quadradinho por mês levaria uns ' +
+          String(rhythmProj.yearsApprox).replace(".", ",") + " anos. Para encurtar, pinte mais de um " +
+          "quadradinho por mês — o “Guardar este mês” monta a combinação pelo valor que você tem.</p>";
+      }
     }
 
     var projHtml;
     if (stats.complete) {
       projHtml = "";
     } else if (proj.sufficient) {
-      projHtml = "<p>No ritmo dos últimos 30 dias (" + esc(L.formatBRL(proj.sum30Cents)) +
+      projHtml = "<p>Já pelo seu ritmo real dos últimos 30 dias (" + esc(L.formatBRL(proj.sum30Cents)) +
         " guardados), a previsão de terminar é <strong>" + esc(L.formatDateBR(proj.projectedDate)) +
         "</strong>, daqui a " + proj.daysLeft + (proj.daysLeft === 1 ? " dia" : " dias") + ".</p>";
     } else {
       projHtml = '<p class="muted">Ainda não há depósitos suficientes nos últimos 30 dias para prever ' +
-        "quando você termina. Continue guardando que a previsão aparece aqui.</p>";
+        "pelo ritmo real. Continue guardando que essa previsão aparece aqui.</p>";
     }
 
     var achievementsHtml = L.ACHIEVEMENTS.map(function (a) {
@@ -409,12 +518,13 @@
       "<div><strong>" + pct(stats.percent) + "</strong> · " + stats.doneCount + " de " + ch.count +
       " quadradinhos pintados</div>" +
       '<div class="actions">' +
-      '<button type="button" class="btn btn-gold" id="home-save-today">Guardar hoje</button>' +
+      '<button type="button" class="btn btn-gold" id="home-save-today">' + info.saveLabel + "</button>" +
       '<button type="button" class="btn btn-outline" id="home-go-table" style="border-color:#fff;color:#fff">Ver a tabela</button>' +
       '<button type="button" class="btn btn-outline" id="home-install" style="border-color:#fff;color:#fff" hidden>Instalar aplicativo</button>' +
       "</div></div>" +
 
-      '<div class="card"><h2>Seu ritmo</h2>' + paceHtml + projHtml + "</div>" +
+      '<div class="card"><h2>Seu ritmo de economia</h2>' + rhythmChipsHtml() +
+      periodHtml + paceHtml + rhythmProjHtml + projHtml + "</div>" +
 
       '<div class="card"><h2>Conquistas</h2><div class="chip-row">' + achievementsHtml + "</div>" +
       (stats.complete
@@ -439,6 +549,7 @@
     });
     $("home-new-challenge").addEventListener("click", function () { openChallengeForm(null); });
     $("home-save-today").addEventListener("click", openSuggestion);
+    bindRhythmChips();
     $("home-go-table").addEventListener("click", function () { showView("tabela"); });
     $("home-share").addEventListener("click", shareProgress);
     $("home-print").addEventListener("click", printTable);
@@ -490,7 +601,7 @@
       '<p class="muted">' + stats.doneCount + " de " + ch.count + " pintados · " +
       esc(L.formatBRL(stats.savedCents)) + " de " + esc(L.formatBRL(stats.totalCents)) +
       " (" + pct(stats.percent) + ")</p>" +
-      '<div class="actions"><button type="button" class="btn btn-gold" id="table-save-today">Guardar hoje</button></div>' +
+      '<div class="actions"><button type="button" class="btn btn-gold" id="table-save-today">' + rhythmInfo().saveLabel + "</button></div>" +
 
       '<div class="table-tools">' +
       '<div><label for="table-search">Buscar por valor</label>' +
@@ -573,8 +684,11 @@
     if (dep) { openDepositDetail(index); return; }
     if (state.settings.quickMode) {
       var before = JSON.parse(JSON.stringify(ch));
+      var mainAccount = L.primaryAccount(accounts());
       var updated = L.applyDeposit(ch, index, {
-        date: todayISO(), place: state.settings.lastPlace, note: ""
+        date: todayISO(), place: state.settings.lastPlace, note: "",
+        accountId: mainAccount ? mainAccount.id : null,
+        accountName: mainAccount ? mainAccount.name : ""
       });
       replaceChallenge(updated);
       saveState();
@@ -601,11 +715,20 @@
   function openDepositForm(index, existing) {
     var ch = activeChallenge();
     var value = L.challengeValues(ch)[index];
+    var mainAccount = L.primaryAccount(accounts());
+    var selectedAccountId = existing ? (existing.accountId || null)
+      : (mainAccount ? mainAccount.id : null);
+    var snapshotName = existing && !existing.accountId ? (existing.accountName || "") : "";
     openModal(existing ? "Editar depósito" : "Guardar " + L.formatBRL(value),
       "<p>Quadradinho nº " + (index + 1) + " · <strong>" + esc(L.formatBRL(value)) + "</strong></p>" +
       '<label for="dep-date">Data</label>' +
       '<input id="dep-date" type="date" value="' + esc(existing ? existing.date : todayISO()) + '" />' +
-      '<label for="dep-place">Onde você guardou?</label>' +
+      '<label for="dep-account">Conta onde guardou (opcional)</label>' +
+      '<select id="dep-account">' + accountOptions(selectedAccountId, snapshotName) + "</select>" +
+      (accounts().length ? "" :
+        '<p class="muted small">Você ainda não cadastrou contas. Cadastre em Ajustes › Minhas contas ' +
+        "para lembrar onde cada depósito ficou.</p>") +
+      '<label for="dep-place">Onde você guardou? (tipo de lugar)</label>' +
       '<select id="dep-place">' + placeOptions(existing ? existing.place : state.settings.lastPlace) + "</select>" +
       '<label for="dep-note">Observação (opcional)</label>' +
       '<input id="dep-note" type="text" maxlength="200" placeholder="Ex.: sobrou do mercado" value="' +
@@ -623,8 +746,10 @@
         return;
       }
       var before = JSON.parse(JSON.stringify(ch));
+      var accountChoice = readAccountSelection($("dep-account"), snapshotName);
       var updated = L.applyDeposit(ch, index, {
-        date: date, place: $("dep-place").value, note: $("dep-note").value.trim()
+        date: date, place: $("dep-place").value, note: $("dep-note").value.trim(),
+        accountId: accountChoice.accountId, accountName: accountChoice.accountName
       });
       state.settings.lastPlace = $("dep-place").value;
       replaceChallenge(updated);
@@ -643,6 +768,8 @@
     openModal("Quadradinho nº " + (index + 1),
       '<p style="font-size:1.4rem;font-weight:800;color:var(--green)">' + esc(L.formatBRL(value)) + "</p>" +
       "<p>Guardado em <strong>" + esc(L.formatDateBR(dep.date)) + "</strong> · " + esc(dep.place) + "</p>" +
+      (depositAccountName(dep)
+        ? "<p>Conta: <strong>" + esc(depositAccountName(dep)) + "</strong></p>" : "") +
       (dep.note ? "<p>“" + esc(dep.note) + "”</p>" : "") +
       '<div class="actions">' +
       '<button type="button" class="btn btn-outline" id="detail-edit">Editar</button>' +
@@ -730,8 +857,8 @@
   function openSuggestion() {
     var ch = activeChallenge();
     if (L.challengeStats(ch).complete) { showCompletion(ch); return; }
-    openModal("Guardar hoje",
-      "<p>Quanto você tem disponível para guardar agora? Eu sugiro quadradinhos " +
+    openModal(rhythmInfo().saveLabel,
+      "<p>Quanto você tem disponível para guardar " + rhythmInfo().period + "? Eu sugiro quadradinhos " +
       "pendentes que somam o mais perto possível desse valor, sem passar dele.</p>" +
       '<label for="sug-amount">Valor disponível (R$)</label>' +
       '<input id="sug-amount" type="text" inputmode="decimal" placeholder="Ex.: 50,00" />' +
@@ -770,7 +897,11 @@
         "<p>Total: <strong>" + esc(L.formatBRL(result.totalCents)) + "</strong>" +
         (result.exact ? " — soma exata, sem sobra!"
           : " · sobra " + esc(L.formatBRL(result.leftoverCents)) + " para a próxima.") + "</p>" +
-        '<label for="sug-place">Onde você guardou?</label>' +
+        '<label for="sug-account">Conta onde guardou (opcional)</label>' +
+        '<select id="sug-account">' +
+        accountOptions(L.primaryAccount(accounts()) ? L.primaryAccount(accounts()).id : null, "") +
+        "</select>" +
+        '<label for="sug-place">Onde você guardou? (tipo de lugar)</label>' +
         '<select id="sug-place">' + placeOptions(state.settings.lastPlace) + "</select>";
       $("sug-confirm").hidden = false;
     }
@@ -784,8 +915,12 @@
       var before = JSON.parse(JSON.stringify(activeChallenge()));
       var updated = before;
       var place = $("sug-place") ? $("sug-place").value : state.settings.lastPlace;
+      var accountChoice = readAccountSelection($("sug-account"), "");
       current.items.forEach(function (item) {
-        updated = L.applyDeposit(updated, item.index, { date: todayISO(), place: place, note: "" });
+        updated = L.applyDeposit(updated, item.index, {
+          date: todayISO(), place: place, note: "",
+          accountId: accountChoice.accountId, accountName: accountChoice.accountName
+        });
       });
       state.settings.lastPlace = place;
       replaceChallenge(updated);
@@ -818,10 +953,25 @@
     });
     months.sort().reverse();
 
+    var snapshotNames = [];
+    all.forEach(function (item) {
+      var d = item.deposit;
+      if (!d.accountId && d.accountName && snapshotNames.indexOf(d.accountName) === -1) {
+        snapshotNames.push(d.accountName);
+      }
+    });
     var filtered = all.filter(function (item) {
       if (historyFilter.month !== "todos" &&
           String(item.deposit.date || "").slice(0, 7) !== historyFilter.month) return false;
       if (historyFilter.place !== "todos" && item.deposit.place !== historyFilter.place) return false;
+      if (historyFilter.account === "sem-conta" &&
+          (item.deposit.accountId || item.deposit.accountName)) return false;
+      if (historyFilter.account !== "todas" && historyFilter.account !== "sem-conta") {
+        if (historyFilter.account.indexOf("nome:") === 0) {
+          if (item.deposit.accountId ||
+              item.deposit.accountName !== historyFilter.account.slice(5)) return false;
+        } else if (item.deposit.accountId !== historyFilter.account) return false;
+      }
       return true;
     });
     var periodTotal = filtered.reduce(function (acc, item) { return acc + item.deposit.valueCents; }, 0);
@@ -839,7 +989,20 @@
       '<option value="todos"' + (historyFilter.place === "todos" ? " selected" : "") + ">Todos os lugares</option>" +
       L.PLACES.map(function (p) {
         return '<option value="' + esc(p) + '"' + (historyFilter.place === p ? " selected" : "") + ">" + esc(p) + "</option>";
-      }).join("") + "</select></div></div>" +
+      }).join("") + "</select></div>" +
+      '<div><label for="hist-account">Conta</label><select id="hist-account">' +
+      '<option value="todas"' + (historyFilter.account === "todas" ? " selected" : "") + ">Todas as contas</option>" +
+      accounts().map(function (a) {
+        return '<option value="' + esc(a.id) + '"' +
+          (historyFilter.account === a.id ? " selected" : "") + ">" + esc(accountLabel(a)) + "</option>";
+      }).join("") +
+      snapshotNames.map(function (name) {
+        var value = "nome:" + name;
+        return '<option value="' + esc(value) + '"' +
+          (historyFilter.account === value ? " selected" : "") + ">" + esc(name) + " (registro anterior)</option>";
+      }).join("") +
+      '<option value="sem-conta"' + (historyFilter.account === "sem-conta" ? " selected" : "") +
+      ">Sem conta</option></select></div></div>" +
       '<p role="status"><strong>' + filtered.length + "</strong> " +
       (filtered.length === 1 ? "depósito" : "depósitos") + " · total do período: <strong>" +
       esc(L.formatBRL(periodTotal)) + "</strong></p>" +
@@ -849,8 +1012,9 @@
           '<span class="value">' + esc(L.formatBRL(d.valueCents)) + "</span>" +
           '<span class="meta"><b>' + esc(item.challenge.name) + " · quadradinho nº " + (d.index + 1) + "</b>" +
           esc(L.formatDateBR(d.date)) + " · " + esc(d.place) +
+          (depositAccountName(d) ? " · " + esc(depositAccountName(d)) : "") +
           (d.note ? " · “" + esc(d.note) + "”" : "") + "</span></button>";
-      }).join("") : '<div class="empty">Nenhum depósito neste filtro ainda.<br>Toque em “Guardar hoje” no Início para começar.</div>') +
+      }).join("") : '<div class="empty">Nenhum depósito neste filtro ainda.<br>Toque em “' + rhythmInfo().saveLabel + '” no Início para começar.</div>') +
       "</div>";
 
     $("hist-month").addEventListener("change", function (e) {
@@ -859,6 +1023,10 @@
     });
     $("hist-place").addEventListener("change", function (e) {
       historyFilter.place = e.target.value;
+      renderHistory();
+    });
+    $("hist-account").addEventListener("change", function (e) {
+      historyFilter.account = e.target.value;
       renderHistory();
     });
     document.querySelectorAll("[data-history]").forEach(function (btn) {
@@ -1153,7 +1321,39 @@
         "</div>";
     }).join("");
 
+    var totals = L.accountTotals(state.challenges, accounts());
+    var accountsHtml = accounts().length ? accounts().map(function (a) {
+      var t = totals.byAccount[a.id] || { count: 0, totalCents: 0 };
+      return '<div class="setting-row"><div class="grow"><strong>' + esc(a.name) + "</strong>" +
+        (a.primary ? ' <span class="achievement">principal</span>' : "") +
+        '<div class="muted small">' + esc(a.type) +
+        (a.bank ? " · " + esc(a.bank) : "") +
+        (a.lastDigits ? " · final " + esc(a.lastDigits) : "") +
+        (a.note ? " · " + esc(a.note) : "") + "</div>" +
+        '<div class="muted small">' + t.count + (t.count === 1 ? " depósito" : " depósitos") +
+        " · " + esc(L.formatBRL(t.totalCents)) + " guardados nesta conta</div></div></div>" +
+        '<div class="chip-row" style="margin-bottom:12px">' +
+        (a.primary ? "" :
+          '<button type="button" class="chip" data-account-primary="' + esc(a.id) + '">Tornar principal</button>') +
+        '<button type="button" class="chip" data-account-edit="' + esc(a.id) + '">Editar</button>' +
+        '<button type="button" class="chip" data-account-delete="' + esc(a.id) + '">Excluir</button>' +
+        "</div>";
+    }).join("") : '<p class="muted">Nenhuma conta cadastrada ainda. Cadastre onde você guarda ' +
+      "(caixinha, poupança, CDB...) para lembrar em qual conta cada depósito ficou.</p>";
+
     $("view-ajustes").innerHTML =
+      '<div class="card"><h2>Ritmo de economia</h2>' +
+      '<p class="muted">Como você prefere guardar? O painel passa a acompanhar a meta ' +
+      "e a sequência nesse ritmo. Trocar não apaga nem altera seus depósitos.</p>" +
+      rhythmChipsHtml() + "</div>" +
+
+      '<div class="card"><h2>Minhas contas</h2>' +
+      '<p class="muted">Só um <strong>lembrete</strong> de onde o dinheiro está guardado: ' +
+      "o Cofre 317 <strong>não acessa banco, não movimenta dinheiro</strong> e estes dados ficam " +
+      "<strong>só neste aparelho</strong>. Nunca cadastre número completo da conta, senha ou chave Pix.</p>" +
+      accountsHtml +
+      '<div class="actions"><button type="button" class="btn btn-primary" id="set-new-account">Cadastrar conta</button></div></div>' +
+
       '<div class="card"><h2>Aparência</h2>' +
       '<div class="setting-row"><div class="grow"><strong>Tema</strong>' +
       '<div class="muted small">Claro, escuro ou seguindo o aparelho.</div></div>' +
@@ -1166,13 +1366,14 @@
       '<label class="switch"><input type="checkbox" id="set-quick"' + (s.quickMode ? " checked" : "") +
       ' aria-label="Modo rápido" /><i></i></label></div></div>' +
 
-      '<div class="card"><h2>Lembrete diário</h2>' +
+      '<div class="card"><h2>Lembrete</h2>' +
       '<div class="setting-row"><div class="grow"><strong>Lembrar de guardar</strong>' +
-      '<div class="muted small">Aviso neste aparelho, no horário escolhido, se ainda não houver depósito no dia. ' +
+      '<div class="muted small">Aviso neste aparelho, no horário escolhido, se ainda não houver depósito ' +
+      (rhythm() === "diario" ? "no dia" : rhythm() === "semanal" ? "na semana" : "no mês") + ". " +
       "É um lembrete local: ele aparece quando o aplicativo está aberto ou ao abrir depois do horário — " +
       "não é mensagem enviada por servidor.</div></div>" +
       '<label class="switch"><input type="checkbox" id="set-reminder"' + (s.reminderEnabled ? " checked" : "") +
-      ' aria-label="Lembrete diário" /><i></i></label></div>' +
+      ' aria-label="Lembrete de guardar" /><i></i></label></div>' +
       '<div class="setting-row"><div class="grow"><strong>Horário</strong></div>' +
       '<input type="time" id="set-reminder-time" value="' + esc(s.reminderTime) + '" aria-label="Horário do lembrete" /></div>' +
       '<p class="field-status" id="reminder-status"></p></div>' +
@@ -1207,6 +1408,24 @@
       "Exporte um backup antes, se quiser guardar o progresso.</p>" +
       '<div class="actions"><button type="button" class="btn btn-danger" id="set-wipe">Apagar todos os dados</button></div></div>';
 
+    bindRhythmChips();
+    $("set-new-account").addEventListener("click", function () { openAccountForm(null); });
+    document.querySelectorAll("[data-account-primary]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.accounts = L.setPrimaryAccount(accounts(), btn.dataset.accountPrimary);
+        saveState();
+        render();
+        toast("Conta principal atualizada. Ela já vem escolhida nos próximos depósitos.");
+      });
+    });
+    document.querySelectorAll("[data-account-edit]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openAccountForm(accountById(btn.dataset.accountEdit));
+      });
+    });
+    document.querySelectorAll("[data-account-delete]").forEach(function (btn) {
+      btn.addEventListener("click", function () { deleteAccount(btn.dataset.accountDelete); });
+    });
     $("set-theme").addEventListener("change", function (e) {
       state.settings.theme = e.target.value;
       saveState();
@@ -1241,6 +1460,76 @@
     });
     $("set-wipe").addEventListener("click", wipeAllData);
     updateInstallButtons();
+  }
+
+  function openAccountForm(existing) {
+    var a = existing || { name: "", bank: "", type: "Caixinha", lastDigits: "", note: "", primary: false };
+    openModal(existing ? "Editar conta" : "Cadastrar conta",
+      '<p class="muted small">É só um lembrete de onde o dinheiro está guardado. O Cofre 317 não acessa ' +
+      "banco nem movimenta dinheiro, e os dados ficam só neste aparelho.</p>" +
+      '<label for="acc-name">Apelido da conta</label>' +
+      '<input id="acc-name" type="text" maxlength="80" placeholder="Ex.: Caixinha do Nubank" value="' + esc(a.name) + '" />' +
+      '<label for="acc-bank">Banco ou instituição (opcional)</label>' +
+      '<input id="acc-bank" type="text" maxlength="60" placeholder="Ex.: Nubank" value="' + esc(a.bank) + '" />' +
+      '<label for="acc-type">Tipo</label>' +
+      '<select id="acc-type">' + L.ACCOUNT_TYPES.map(function (t) {
+        return '<option value="' + esc(t) + '"' + (t === a.type ? " selected" : "") + ">" + esc(t) + "</option>";
+      }).join("") + "</select>" +
+      '<label for="acc-digits">Últimos 4 dígitos (opcional, só para reconhecer)</label>' +
+      '<input id="acc-digits" type="text" inputmode="numeric" maxlength="4" placeholder="Ex.: 1234" value="' + esc(a.lastDigits) + '" />' +
+      '<p class="muted small">Nunca cadastre o número completo da conta, senha ou chave Pix.</p>' +
+      '<label for="acc-note">Observação curta (opcional)</label>' +
+      '<input id="acc-note" type="text" maxlength="120" placeholder="Ex.: reserva da viagem" value="' + esc(a.note) + '" />' +
+      '<div class="setting-row"><div class="grow"><strong>Conta principal</strong>' +
+      '<div class="muted small">Já vem escolhida ao guardar um quadradinho.</div></div>' +
+      '<label class="switch"><input type="checkbox" id="acc-primary"' + (a.primary ? " checked" : "") +
+      ' aria-label="Conta principal" /><i></i></label></div>' +
+      '<p class="field-error" id="acc-error" role="alert"></p>' +
+      '<div class="actions">' +
+      '<button type="button" class="btn btn-ghost" id="acc-cancel">Voltar</button>' +
+      '<button type="button" class="btn btn-primary" id="acc-save">' +
+      (existing ? "Salvar alterações" : "Cadastrar") + "</button></div>");
+    $("acc-cancel").addEventListener("click", closeModal);
+    $("acc-save").addEventListener("click", function () {
+      var input = {
+        name: $("acc-name").value,
+        bank: $("acc-bank").value,
+        type: $("acc-type").value,
+        lastDigits: $("acc-digits").value,
+        note: $("acc-note").value,
+        primary: $("acc-primary").checked
+      };
+      var result = existing
+        ? L.updateAccount(accounts(), existing.id, input)
+        : L.addAccount(accounts(), input, "conta-" + Date.now().toString(36));
+      if (!result.ok) { $("acc-error").textContent = result.error; return; }
+      state.accounts = result.accounts;
+      saveState();
+      closeModal();
+      render();
+      toast(existing ? "Conta atualizada." : "Conta cadastrada. Ela já aparece ao guardar um quadradinho.");
+    });
+  }
+
+  function deleteAccount(id) {
+    var account = accountById(id);
+    if (!account) return;
+    var totals = L.accountTotals(state.challenges, accounts());
+    var t = totals.byAccount[id] || { count: 0, totalCents: 0 };
+    confirmModal("Excluir conta?",
+      "“" + account.name + "” sai da lista de contas. Os " + t.count +
+      (t.count === 1 ? " depósito vinculado" : " depósitos vinculados") +
+      " NÃO são apagados: eles mantêm o nome da conta no histórico, como registro.",
+      "Excluir conta", true).then(function (ok) {
+      if (!ok) return;
+      var result = L.removeAccount(accounts(), state.challenges, id);
+      state.accounts = result.accounts;
+      state.challenges = result.challenges;
+      if (historyFilter.account === id) historyFilter.account = "todas";
+      saveState();
+      render();
+      toast("Conta excluída. O histórico dos depósitos foi mantido.");
+    });
   }
 
   function exportBackup() {
@@ -1353,17 +1642,17 @@
     var now = new Date();
     var hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     if (hhmm < state.settings.reminderTime) return;
-    if (state.settings.lastRemindedDate === todayISO()) return;
+    var periodKey = rhythm() + ":" + L.periodStartISO(todayISO(), rhythm());
+    if (state.settings.lastRemindedPeriod === periodKey) return;
     var ch = activeChallenge();
-    var depositedToday = Object.keys(ch.deposits).some(function (k) {
-      return ch.deposits[k].date === todayISO();
-    });
+    var depositedInPeriod = L.periodStatus(ch, todayISO(), rhythm()).done;
+    state.settings.lastRemindedPeriod = periodKey;
     state.settings.lastRemindedDate = todayISO();
     saveState();
-    if (depositedToday || L.challengeStats(ch).complete) return;
+    if (depositedInPeriod || L.challengeStats(ch).complete) return;
     var stats = L.challengeStats(ch);
     var body = "Faltam " + L.formatBRL(stats.remainingCents) + " no " + ch.name +
-      ". Que tal pintar um quadradinho hoje?";
+      ". Que tal pintar um quadradinho " + rhythmInfo().period + "?";
     if (navigator.serviceWorker && navigator.serviceWorker.ready) {
       navigator.serviceWorker.ready.then(function (reg) {
         reg.showNotification("Cofre 317", { body: body, icon: "icon.svg", tag: "cofre317-lembrete" });
