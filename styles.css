@@ -646,3 +646,76 @@ main { padding: 12px 14px calc(88px + env(safe-area-inset-bottom)); }
   max-width: min(92vw, 480px); border-radius: 14px; text-align: center;
 }
 .toast button { min-height: 36px; padding: 2px 6px; }
+
+/* ---------- v1.3.2: textos explicativos organizados ---------- */
+.section-head { margin: 0 0 10px; }
+.section-head h2 {
+  margin: 0; font-size: 1.12rem; display: flex; align-items: center; gap: 10px;
+}
+.section-head h2::before {
+  content: ""; width: 6px; height: 1.15em; border-radius: 3px; flex: none;
+  background: linear-gradient(180deg, var(--gold-bright), var(--challenge));
+}
+.section-subtitle { margin: 3px 0 0 16px; color: var(--muted); font-size: .9rem; }
+.rhythm-card > .chip-row { margin-bottom: 4px; }
+.info-block {
+  margin-top: 10px; padding: 12px; border: 1px solid var(--border);
+  border-radius: 14px; background: var(--surface-2);
+}
+.info-block.is-done { border-color: color-mix(in srgb, var(--challenge) 45%, var(--border)); background: var(--challenge-soft); }
+.info-block.is-pending { border-color: color-mix(in srgb, var(--gold) 55%, var(--border)); background: var(--gold-soft); }
+.info-block h3 { margin: 0 0 8px; font-size: .98rem; }
+.info-rows { display: grid; gap: 0; }
+.info-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 14px;
+  padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+.info-row:first-child { border-top: 0; padding-top: 0; }
+.info-row:last-child { padding-bottom: 0; }
+.info-row span { color: var(--muted); font-size: .9rem; flex: none; }
+.info-row strong { text-align: right; font-size: .95rem; overflow-wrap: anywhere; }
+.info-note { margin: 9px 0 0; color: var(--muted); font-size: .9rem; }
+.info-list, .step-list { margin: 8px 0 10px; padding-left: 20px; color: var(--muted); }
+.info-list li, .step-list li { margin: 4px 0; }
+.info-list strong, .step-list strong { color: var(--text); }
+.modal-lead { margin: 0 0 4px; font-weight: 700; }
+.metric-grid { align-items: stretch; }
+.metric-grid .stat {
+  min-height: 76px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
+}
+.metric-grid .stat span { order: 1; font-size: .82rem; }
+.metric-grid .stat b { order: 2; line-height: 1.15; }
+.metric-grid .stat small { order: 3; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.achievement-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 700px) { .achievement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.achievement-grid .achievement {
+  min-height: 58px; border-radius: 14px; padding: 9px 11px; align-items: center;
+}
+.achievement-grid .achievement.unlocked {
+  border-color: color-mix(in srgb, var(--gold) 65%, var(--border));
+  box-shadow: inset 3px 0 0 var(--gold-bright);
+}
+.achievement-grid .achievement.locked { border-style: dashed; opacity: .78; }
+.ach-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.ach-text strong { font-size: .9rem; overflow-wrap: anywhere; }
+.ach-text small { color: var(--muted); font-size: .76rem; font-weight: 600; }
+.achievement.unlocked .ach-text small { color: var(--challenge); }
+html[data-theme="escuro"] .achievement.unlocked .ach-text small { color: var(--challenge-light); }
+.table-status, .summary-strip {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px;
+  margin: 8px 0 10px; padding: 9px 11px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: .9rem;
+}
+.table-status span { color: var(--muted); }
+.summary-strip span { display: flex; flex-direction: column; }
+.summary-strip small { color: var(--muted); font-size: .78rem; }
+.summary-strip strong { font-size: 1rem; }
+.lock-note ul { margin: 7px 0 0; padding-left: 19px; }
+.lock-note li { margin: 4px 0; }
+#ch-preview.card { padding: 0; border: 0; background: transparent; }
+#ch-preview .info-block { margin-top: 0; }
+@media (max-width: 380px) {
+  .info-row { gap: 9px; }
+  .info-row span { flex: 0 1 auto; }
+  .achievement-grid .achievement { padding: 8px 9px; }
+}

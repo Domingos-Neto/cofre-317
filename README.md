@@ -95,6 +95,12 @@ testado em produção pelo Domingos em 26/12/2026.
   (exemplo rotulado na criação), máscara de dinheiro, importação de backup
   com botão de arquivo claro e confirmação detalhada, e faixa de licença
   no topo com validade e avisos a 30/7 dias (padrão Farmácia).
+- **Textos organizados (v1.3.2, 28/12/2026):** “Seu ritmo de economia”
+  em blocos rotulados (meta do período, plano até a data alvo/1 ano,
+  ritmo escolhido e previsão pelo ritmo real), métricas compactas de
+  mesma altura com sequência curta, conquistas em grade de 2 colunas
+  (conquistada/bloqueada) e explicações do app em subtítulos, listas e
+  linhas rótulo/valor — mesmo conteúdo, sem parágrafos longos repetidos.
 - **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
   ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
   apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como

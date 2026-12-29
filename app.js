@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.1";
+  var APP_VERSION = "1.3.2";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -184,15 +184,34 @@
   function pct(value) {
     return value.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%";
   }
+  /* Textos explicativos organizados (v1.3.2): título curto, linhas
+     rótulo/valor e observação curta — sem parágrafos longos. */
+  function infoBlock(title, rows, note, tone) {
+    var rowsHtml = (rows || []).filter(Boolean).map(function (row) {
+      return '<div class="info-row"><span>' + row[0] + '</span><strong>' + row[1] + "</strong></div>";
+    }).join("");
+    return '<section class="info-block' + (tone ? " " + tone : "") + '"><h3>' + title + "</h3>" +
+      (rowsHtml ? '<div class="info-rows">' + rowsHtml + "</div>" : "") +
+      (note ? '<p class="info-note">' + note + "</p>" : "") + "</section>";
+  }
+  function infoList(items) {
+    return '<ul class="info-list">' + items.filter(Boolean).map(function (item) {
+      return "<li>" + item + "</li>";
+    }).join("") + "</ul>";
+  }
+  function sectionHead(title, subtitle) {
+    return '<div class="section-head"><h2>' + title + "</h2>" +
+      (subtitle ? '<p class="section-subtitle">' + subtitle + "</p>" : "") + "</div>";
+  }
 
   /* ---------------- ritmo de economia e contas ---------------- */
   var RHYTHM_INFO = {
     diario: { name: "Diário", period: "hoje", periodNoun: "dia", plural: "dias", metaLabel: "meta do dia",
-      saveLabel: "Guardar hoje", streakLabel: "sequência de dias com depósito" },
+      saveLabel: "Guardar hoje" },
     semanal: { name: "Semanal", period: "esta semana", periodNoun: "semana", plural: "semanas", metaLabel: "meta da semana",
-      saveLabel: "Guardar esta semana", streakLabel: "sequência de semanas com depósito" },
+      saveLabel: "Guardar esta semana" },
     mensal: { name: "Mensal", period: "este mês", periodNoun: "mês", plural: "meses", metaLabel: "meta do mês",
-      saveLabel: "Guardar este mês", streakLabel: "sequência de meses com depósito" }
+      saveLabel: "Guardar este mês" }
   };
   function rhythm() { return L.normalizeRhythm(state && state.settings.rhythm); }
   function rhythmInfo() { return RHYTHM_INFO[rhythm()]; }
@@ -483,80 +502,85 @@
     var perPeriodNeeded = L.depositsPerPeriodNeeded(ch, todayISO(), rhythm());
     var unlocked = L.unlockedAchievements(stats).map(function (a) { return a.id; });
 
+    var periodTitle = info.metaLabel.charAt(0).toUpperCase() + info.metaLabel.slice(1);
     var periodHtml;
     if (stats.complete) {
-      periodHtml = "<p><strong>Desafio completo!</strong> Você juntou " + esc(L.formatBRL(stats.totalCents)) + ".</p>";
+      periodHtml = infoBlock(periodTitle, [["Situação", "✓ Desafio completo"],
+        ["Total juntado", esc(L.formatBRL(stats.totalCents))]],
+        "Todos os quadradinhos foram pintados.", "is-done");
     } else if (period.done) {
-      periodHtml = "<p><span class=\"done-badge\" aria-hidden=\"true\">✓</span> Você já guardou <strong>" + info.period + "</strong>: " +
-        period.count + (period.count === 1 ? " depósito" : " depósitos") + " somando <strong>" +
-        esc(L.formatBRL(period.totalCents)) + "</strong>. Próximo depósito previsto: <strong>" +
-        esc(L.formatDateBR(period.nextDate)) + "</strong>.</p>";
+      periodHtml = infoBlock(periodTitle, [
+        ["Situação", "✓ Meta cumprida " + info.period],
+        ["Depósitos", period.count + (period.count === 1 ? " depósito" : " depósitos")],
+        ["Guardado", esc(L.formatBRL(period.totalCents))],
+        ["Próximo depósito", esc(L.formatDateBR(period.nextDate))]],
+        "Você já guardou " + info.period + ".", "is-done");
     } else {
-      periodHtml = "<p>Ainda falta guardar <strong>" + info.period + "</strong>" +
-        (rhythm() === "diario" ? "" : " (até " + esc(L.formatDateBR(period.deadline)) + ")") +
-        ". Um quadradinho já cumpre a " + info.metaLabel + ".</p>";
+      periodHtml = infoBlock(periodTitle, [
+        ["Situação", "Ainda falta guardar " + info.period],
+        rhythm() === "diario" ? null : ["Prazo", "até " + esc(L.formatDateBR(period.deadline))]],
+        "Um quadradinho já cumpre a " + info.metaLabel + ".", "is-pending");
     }
-
     var paceHtml;
-    if (stats.complete) {
-      paceHtml = "";
-    } else if (!ch.targetDate) {
-      paceHtml = '<p class="muted">Sem data alvo definida. Edite o desafio em Ajustes para ver quanto guardar por ' +
-        info.periodNoun + ".</p>";
+    if (stats.complete) paceHtml = "";
+    else if (!ch.targetDate) {
+      paceHtml = infoBlock("Plano até a data alvo", [["Data alvo", "Não definida"]],
+        "Edite o desafio em Ajustes para ver quanto guardar por " + info.periodNoun + ".");
     } else if (pace.overdue) {
-      paceHtml = "<p>A data alvo (" + esc(L.formatDateBR(ch.targetDate)) + ") já passou e faltam <strong>" +
-        esc(L.formatBRL(stats.remainingCents)) + "</strong>. Que tal ajustar a data no desafio?</p>";
+      paceHtml = infoBlock("Plano até a data alvo", [
+        ["Data alvo", esc(L.formatDateBR(ch.targetDate)) + " (já passou)"],
+        ["Ainda faltam", esc(L.formatBRL(stats.remainingCents))]],
+        "Que tal ajustar a data no desafio?", "is-pending");
     } else {
       var perPeriodValue = rhythm() === "diario" ? pace.perDayCents
         : rhythm() === "semanal" ? pace.perWeekCents : pace.perMonthCents;
-      paceHtml = "<p>Para terminar até <strong>" + esc(L.formatDateBR(ch.targetDate)) + "</strong> (" +
-        pace.days + (pace.days === 1 ? " dia" : " dias") + "), no ritmo " + info.name.toLowerCase() +
-        " são cerca de <strong>" + perPeriodNeeded.perPeriod +
-        (perPeriodNeeded.perPeriod === 1 ? " depósito" : " depósitos") + " por " + info.periodNoun +
-        "</strong>, somando em média <strong>" + esc(L.formatBRL(perPeriodValue)) + " por " +
-        info.periodNoun + "</strong>.</p>" +
-        '<div class="stat-grid">' +
-        '<div class="stat"><b>' + esc(L.formatBRL(pace.perDayCents)) + "</b><span>por dia</span></div>" +
-        '<div class="stat"><b>' + esc(L.formatBRL(pace.perWeekCents)) + "</b><span>por semana</span></div>" +
-        '<div class="stat"><b>' + esc(L.formatBRL(pace.perMonthCents)) + "</b><span>por mês</span></div>" +
-        '<div class="stat"><b>' + (streak > 0 ? streak + " " + (streak === 1 ? info.periodNoun : info.plural) : "—") +
-        "</b><span>" + info.streakLabel + "</span></div></div>";
+      var paceTitle = pace.days >= 350 && pace.days <= 380 ? "Para terminar em 1 ano"
+        : "Para terminar até " + esc(L.formatDateBR(ch.targetDate));
+      paceHtml = infoBlock(paceTitle, [
+        ["Data alvo", esc(L.formatDateBR(ch.targetDate)) + " · " + pace.days + (pace.days === 1 ? " dia" : " dias")],
+        ["Ritmo necessário", perPeriodNeeded.perPeriod + (perPeriodNeeded.perPeriod === 1 ? " depósito" : " depósitos") + " por " + info.periodNoun],
+        ["Valor médio", esc(L.formatBRL(perPeriodValue)) + " por " + info.periodNoun]]) +
+        '<div class="stat-grid metric-grid" aria-label="Valores médios e sequência">' +
+        '<div class="stat"><span>Por dia</span><b>' + esc(L.formatBRL(pace.perDayCents)) + "</b></div>" +
+        '<div class="stat"><span>Por semana</span><b>' + esc(L.formatBRL(pace.perWeekCents)) + "</b></div>" +
+        '<div class="stat"><span>Por mês</span><b>' + esc(L.formatBRL(pace.perMonthCents)) + "</b></div>" +
+        '<div class="stat"><span>Sequência</span><b>' +
+        (streak > 0 ? streak + " " + (streak === 1 ? info.periodNoun : info.plural) : "—") +
+        '</b><small>' + info.plural + " seguidos com depósito</small></div></div>";
     }
-
     var rhythmProjHtml = "";
     if (!stats.complete) {
-      rhythmProjHtml = "<p>Pelo ritmo escolhido (<strong>" + info.name.toLowerCase() +
-        "</strong>, 1 quadradinho por " + info.periodNoun + "), faltam " + rhythmProj.pendingCount +
-        " quadradinhos e a estimativa de terminar é <strong>" +
-        esc(L.formatDateBR(rhythmProj.projectedDate)) + "</strong>.</p>";
-      if (rhythmProj.suggestMultiplePerPeriod) {
-        rhythmProjHtml += '<p class="muted">Um quadradinho por mês levaria uns ' +
-          String(rhythmProj.yearsApprox).replace(".", ",") + " anos. Para encurtar, pinte mais de um " +
-          "quadradinho por mês — o “Guardar este mês” monta a combinação pelo valor que você tem.</p>";
-      }
+      rhythmProjHtml = infoBlock("Pelo ritmo escolhido", [
+        ["Frequência", info.name + " · 1 quadradinho por " + info.periodNoun],
+        ["Faltam", rhythmProj.pendingCount + " quadradinhos"],
+        ["Término estimado", esc(L.formatDateBR(rhythmProj.projectedDate))]],
+        rhythmProj.suggestMultiplePerPeriod
+          ? "Um quadradinho por mês levaria uns " + String(rhythmProj.yearsApprox).replace(".", ",") +
+            " anos. Para encurtar, pinte mais de um quadradinho por mês — o “Guardar este mês” monta a combinação pelo valor que você tem."
+          : "");
     }
-
     var projHtml;
-    if (stats.complete) {
-      projHtml = "";
-    } else if (proj.sufficient) {
-      projHtml = "<p>Já pelo seu ritmo real dos últimos 30 dias (" + esc(L.formatBRL(proj.sum30Cents)) +
-        " guardados), a previsão de terminar é <strong>" + esc(L.formatDateBR(proj.projectedDate)) +
-        "</strong>, daqui a " + proj.daysLeft + (proj.daysLeft === 1 ? " dia" : " dias") + ".</p>";
+    if (stats.complete) projHtml = "";
+    else if (proj.sufficient) {
+      projHtml = infoBlock("Previsão pelo ritmo real", [
+        ["Base", "Depósitos dos últimos 30 dias"],
+        ["Guardado no período", esc(L.formatBRL(proj.sum30Cents))],
+        ["Término previsto", esc(L.formatDateBR(proj.projectedDate))],
+        ["Prazo estimado", proj.daysLeft + (proj.daysLeft === 1 ? " dia" : " dias")]]);
     } else {
-      projHtml = '<p class="muted">Previsão pelo ritmo real: ainda não dá para calcular. ' +
-        "Ela usa os depósitos dos últimos 30 dias e precisa de pelo menos " +
-        (proj.minDeposits || 3) + " depósitos em " + (proj.minDays || 2) + " dias diferentes" +
-        (proj.recentCount ? " — por enquanto há " + proj.recentCount +
-          (proj.recentCount === 1 ? " depósito" : " depósitos") + " nesse período" : "") +
-        ". A estimativa pelo ritmo escolhido, acima, já vale desde o primeiro quadradinho.</p>";
+      projHtml = infoBlock("Previsão pelo ritmo real", [
+        ["Situação", "Ainda sem base suficiente"],
+        ["Base necessária", (proj.minDeposits || 3) + " depósitos em " + (proj.minDays || 2) + " dias diferentes"],
+        ["Nos últimos 30 dias", (proj.recentCount || 0) + ((proj.recentCount || 0) === 1 ? " depósito" : " depósitos")]],
+        "A estimativa pelo ritmo escolhido, acima, já vale desde o primeiro quadradinho.");
     }
-
     var achievementsHtml = L.ACHIEVEMENTS.map(function (a) {
       var has = unlocked.indexOf(a.id) !== -1;
-      return '<span class="achievement' + (has ? "" : " locked") + '">' +
-        (has ? "<span class=\"ach-star\" aria-hidden=\"true\">★</span> " : "<span class=\"ach-star off\" aria-hidden=\"true\">☆</span> ") + esc(a.label) + "</span>";
-    }).join(" ");
+      return '<div class="achievement' + (has ? " unlocked" : " locked") + '">' +
+        '<span class="ach-star' + (has ? "" : " off") + '" aria-hidden="true">' + (has ? "★" : "☆") + "</span>" +
+        '<span class="ach-text"><strong>' + esc(a.label) + "</strong><small>" +
+        (has ? "Conquistada" : "Bloqueada") + "</small></span></div>";
+    }).join("");
 
     $("view-inicio").innerHTML =
       '<div class="card challenge-picker"><div>' +
@@ -580,20 +604,24 @@
       '<button type="button" class="btn btn-hero-outline" id="home-install" hidden>Instalar aplicativo</button>' +
       "</div></div>" +
 
-      '<div class="card"><h2>Seu ritmo de economia</h2>' + rhythmChipsHtml() +
-      periodHtml + paceHtml + rhythmProjHtml + projHtml + "</div>" +
+      '<div class="card rhythm-card">' +
+      sectionHead("Seu ritmo de economia", "Escolha a frequência e acompanhe cada previsão separadamente.") +
+      rhythmChipsHtml() + periodHtml + paceHtml + rhythmProjHtml + projHtml + "</div>" +
 
-      '<div class="card"><h2>Conquistas</h2><div class="chip-row">' + achievementsHtml + "</div>" +
+      '<div class="card">' +
+      sectionHead("Conquistas", unlocked.length + " de " + L.ACHIEVEMENTS.length + " conquistadas.") +
+      '<div class="achievement-grid">' + achievementsHtml + "</div>" +
       (stats.complete
         ? '<div class="actions"><button type="button" class="btn btn-primary" id="home-completion">Ver tela de conclusão</button></div>'
         : "") +
       "</div>" +
 
-      '<div class="card"><h2>Evolução acumulada</h2>' + cumulativeChart(ch) + "</div>" +
-      '<div class="card"><h2>Depósitos por mês</h2>' + monthlyChart(ch) + "</div>" +
+      '<div class="card">' + sectionHead("Evolução acumulada", "Total guardado ao longo do tempo.") + cumulativeChart(ch) + "</div>" +
+      '<div class="card">' + sectionHead("Depósitos por mês", "Quanto foi guardado em cada mês.") + monthlyChart(ch) + "</div>" +
 
-      '<div class="card"><h2>Compartilhar e imprimir</h2>' +
-      '<p class="muted">Mostre seu progresso para quem você quiser ou imprima a tabela para pintar no papel.</p>' +
+      '<div class="card">' + sectionHead("Compartilhar e imprimir", "Duas formas de mostrar ou acompanhar o progresso.") +
+      infoList(["<strong>Compartilhar:</strong> gera uma imagem do progresso.",
+        "<strong>Imprimir:</strong> tabela A4 para pintar também no papel."]) +
       '<div class="actions">' +
       '<button type="button" class="btn btn-primary" id="home-share">Compartilhar progresso</button>' +
       '<button type="button" class="btn btn-outline" id="home-print">Imprimir tabela (A4)</button>' +
@@ -715,13 +743,11 @@
       "Modo rápido " + (state.settings.quickMode ? "ligado" : "desligado") + "</button></div>" +
 
       '<div class="legend">' + legendHtml + "</div>" +
-      '<p class="muted small" role="status">' + visible.length +
-      (visible.length === 1 ? " quadradinho encontrado" : " quadradinhos encontrados") +
-      (selectionMode
-        ? " · Toque nos quadradinhos para selecionar vários de uma vez."
-        : state.settings.quickMode
-          ? " · Modo rápido: tocar pinta na hora (com desfazer)."
-          : " · Toque em um quadradinho para guardar ou ver detalhes.") + "</p>" +
+      '<div class="table-status" role="status"><strong>' + visible.length +
+      (visible.length === 1 ? " quadradinho encontrado" : " quadradinhos encontrados") + "</strong><span>" +
+      (selectionMode ? "Toque nos quadradinhos para selecionar vários de uma vez."
+        : state.settings.quickMode ? "Modo rápido: tocar pinta na hora (com desfazer)."
+        : "Toque em um quadradinho para guardar ou ver detalhes.") + "</span></div>" +
 
       (visible.length
         ? '<div class="squares density-' + state.settings.density + '">' + squaresHtml + "</div>"
@@ -835,13 +861,11 @@
     var mainAccount = L.primaryAccount(accounts());
     openModal("Guardar " + summary.pendingCount +
       (summary.pendingCount === 1 ? " quadradinho" : " quadradinhos"),
-      "<p>Você vai pintar <strong>" + summary.pendingCount + "</strong> " +
-      (summary.pendingCount === 1 ? "quadradinho" : "quadradinhos") + " somando <strong>" +
-      esc(L.formatBRL(summary.pendingCents)) + "</strong>. Cada um vira um depósito no histórico, " +
-      "todos com a data, a conta e a observação abaixo.</p>" +
-      (summary.doneCount
-        ? '<p class="muted small">' + summary.doneCount + " já pintados da seleção ficam como estão.</p>"
-        : "") +
+      infoBlock("Resumo da seleção", [
+        ["Quadradinhos", summary.pendingCount + (summary.pendingCount === 1 ? " quadradinho" : " quadradinhos")],
+        ["Total", esc(L.formatBRL(summary.pendingCents))],
+        summary.doneCount ? ["Já pintados", summary.doneCount + " ficam como estão"] : null],
+        "Cada quadradinho vira um depósito no histórico, todos com a data, a conta e a observação abaixo.") +
       '<label for="batch-date">Data</label>' +
       '<input id="batch-date" type="date" value="' + esc(todayISO()) + '" />' +
       '<label for="batch-account">Conta onde guardou (opcional)</label>' +
@@ -1014,11 +1038,12 @@
     var dep = ch.deposits[String(index)];
     var value = L.challengeValues(ch)[index];
     openModal("Quadradinho nº " + (index + 1),
-      '<p style="font-size:1.4rem;font-weight:800;color:var(--green)">' + esc(L.formatBRL(value)) + "</p>" +
-      "<p>Guardado em <strong>" + esc(L.formatDateBR(dep.date)) + "</strong> · " + esc(dep.place) + "</p>" +
-      (depositAccountName(dep)
-        ? "<p>Conta: <strong>" + esc(depositAccountName(dep)) + "</strong></p>" : "") +
-      (dep.note ? "<p>“" + esc(dep.note) + "”</p>" : "") +
+      infoBlock("Detalhes do depósito", [
+        ["Valor", esc(L.formatBRL(value))],
+        ["Data", esc(L.formatDateBR(dep.date))],
+        ["Onde guardou", esc(dep.place)],
+        depositAccountName(dep) ? ["Conta", esc(depositAccountName(dep))] : null,
+        dep.note ? ["Observação", "“" + esc(dep.note) + "”"] : null]) +
       '<div class="actions">' +
       '<button type="button" class="btn btn-outline" id="detail-edit">Editar</button>' +
       '<button type="button" class="btn btn-danger" id="detail-remove">Desmarcar</button>' +
@@ -1071,10 +1096,11 @@
     openModal("Desafio completo!",
       '<div class="celebrate">' + dots +
       '<p class="big" aria-hidden="true">★</p>' +
-      "<p>Você pintou todos os " + ch.count + " quadradinhos de <strong>" + esc(ch.name) + "</strong>.</p>" +
-      '<p style="font-size:1.8rem;font-weight:800;color:var(--green)">' + esc(L.formatBRL(stats.totalCents)) + "</p>" +
-      "<p>Em " + days + (days === 1 ? " dia" : " dias") + " · média de " +
-      esc(L.formatBRL(perDay)) + " por dia.</p></div>" +
+      "<p>Você pintou todos os " + ch.count + " quadradinhos de <strong>" + esc(ch.name) + "</strong>.</p></div>" +
+      infoBlock("Resumo da conquista", [
+        ["Total juntado", esc(L.formatBRL(stats.totalCents))],
+        ["Tempo", days + (days === 1 ? " dia" : " dias")],
+        ["Média", esc(L.formatBRL(perDay)) + " por dia"]]) +
       '<div class="actions">' +
       '<button type="button" class="btn btn-gold" id="completion-share">Compartilhar</button>' +
       '<button type="button" class="btn btn-outline" id="completion-archive">Arquivar desafio</button>' +
@@ -1106,8 +1132,9 @@
     var ch = activeChallenge();
     if (L.challengeStats(ch).complete) { showCompletion(ch); return; }
     openModal(rhythmInfo().saveLabel,
-      "<p>Quanto você tem disponível para guardar " + rhythmInfo().period + "? Eu sugiro quadradinhos " +
-      "pendentes que somam o mais perto possível desse valor, sem passar dele.</p>" +
+      '<p class="modal-lead">Quanto você tem disponível para guardar ' + rhythmInfo().period + "?</p>" +
+      infoList(["A sugestão usa apenas <strong>quadradinhos pendentes</strong>.",
+        "A soma fica <strong>o mais perto possível</strong> do valor, sem passar dele."]) +
       '<label for="sug-amount">Valor disponível (R$)</label>' +
       '<input id="sug-amount" type="text" inputmode="numeric" autocomplete="off" placeholder="Ex.: 50,00" />' +
       '<label for="sug-strategy">Estratégia</label>' +
@@ -1142,9 +1169,8 @@
           return "<li><span>Quadradinho nº " + (item.index + 1) + "</span><span>" +
             esc(L.formatBRL(item.valueCents)) + "</span></li>";
         }).join("") + "</ul>" +
-        "<p>Total: <strong>" + esc(L.formatBRL(result.totalCents)) + "</strong>" +
-        (result.exact ? " — soma exata, sem sobra!"
-          : " · sobra " + esc(L.formatBRL(result.leftoverCents)) + " para a próxima.") + "</p>" +
+        infoBlock("Resumo da sugestão", [["Total", esc(L.formatBRL(result.totalCents))],
+          ["Sobra", result.exact ? "Nenhuma — soma exata!" : esc(L.formatBRL(result.leftoverCents)) + " para a próxima"]]) +
         '<label for="sug-account">Conta onde guardou (opcional)</label>' +
         '<select id="sug-account">' +
         accountOptions(L.primaryAccount(accounts()) ? L.primaryAccount(accounts()).id : null, "") +
@@ -1252,9 +1278,8 @@
       }).join("") +
       '<option value="sem-conta"' + (historyFilter.account === "sem-conta" ? " selected" : "") +
       ">Sem conta</option></select></div></div>" +
-      '<p role="status"><strong>' + filtered.length + "</strong> " +
-      (filtered.length === 1 ? "depósito" : "depósitos") + " · total do período: <strong>" +
-      esc(L.formatBRL(periodTotal)) + "</strong></p>" +
+      '<div class="summary-strip" role="status"><span><small>Depósitos</small><strong>' + filtered.length +
+      '</strong></span><span><small>Total do período</small><strong>' + esc(L.formatBRL(periodTotal)) + "</strong></span></div>" +
       (filtered.length ? filtered.map(function (item, i) {
         var d = item.deposit;
         return '<button type="button" class="history-item" data-history="' + i + '">' +
@@ -1397,10 +1422,10 @@
         return;
       }
       var p = L.challengePreview(n.first, n.step, n.count);
-      box.innerHTML = "<strong>Prévia:</strong> " + p.count + " quadradinhos, de " +
-        esc(L.formatBRL(p.firstCents)) + " até " + esc(L.formatBRL(p.lastCents)) +
-        " (média de " + esc(L.formatBRL(p.averageCents)) + ").<br>Total do desafio: <strong>" +
-        esc(L.formatBRL(p.totalCents)) + "</strong>.";
+      box.innerHTML = infoBlock("Prévia do desafio", [["Quadradinhos", p.count],
+        ["Valores", esc(L.formatBRL(p.firstCents)) + " até " + esc(L.formatBRL(p.lastCents))],
+        ["Média", esc(L.formatBRL(p.averageCents))],
+        ["Total do desafio", esc(L.formatBRL(p.totalCents))]]);
     }
     if (isNew) {
       bindMoneyMask($("ch-first"));
@@ -1657,19 +1682,18 @@
       "(caixinha, poupança, CDB...) para lembrar em qual conta cada depósito ficou.</p>";
 
     $("view-ajustes").innerHTML =
-      '<div class="card"><h2>Ritmo de economia</h2>' +
-      '<p class="muted">Como você prefere guardar? O painel passa a acompanhar a meta ' +
-      "e a sequência nesse ritmo. Trocar não apaga nem altera seus depósitos.</p>" +
-      rhythmChipsHtml() + "</div>" +
+      '<div class="card">' + sectionHead("Ritmo de economia", "Como você prefere guardar?") +
+      infoList(["O painel acompanha a <strong>meta e a sequência</strong> nesse ritmo.",
+        "Trocar o ritmo <strong>não apaga nem altera</strong> seus depósitos."]) + rhythmChipsHtml() + "</div>" +
 
-      '<div class="card"><h2>Minhas contas</h2>' +
-      '<p class="muted">Só um <strong>lembrete</strong> de onde o dinheiro está guardado: ' +
-      "o Cofre 317 <strong>não acessa banco, não movimenta dinheiro</strong> e estes dados ficam " +
-      "<strong>só neste aparelho</strong>. Nunca cadastre número completo da conta, senha ou chave Pix.</p>" +
+      '<div class="card">' + sectionHead("Minhas contas", "Um lembrete de onde o dinheiro está guardado.") +
+      infoList(["O Cofre 317 <strong>não acessa banco</strong> e <strong>não movimenta dinheiro</strong>.",
+        "Estes dados ficam <strong>só neste aparelho</strong>.",
+        "Nunca cadastre número completo da conta, senha ou chave Pix."]) +
       accountsHtml +
       '<div class="actions"><button type="button" class="btn btn-primary" id="set-new-account">Cadastrar conta</button></div></div>' +
 
-      '<div class="card"><h2>Aparência</h2>' +
+      '<div class="card">' + sectionHead("Aparência", "Tema e comportamento da tabela.") +
       '<div class="setting-row"><div class="grow"><strong>Tema</strong>' +
       '<div class="muted small">Claro, escuro ou seguindo o aparelho.</div></div>' +
       '<select id="set-theme" aria-label="Tema">' +
@@ -1681,26 +1705,25 @@
       '<label class="switch"><input type="checkbox" id="set-quick"' + (s.quickMode ? " checked" : "") +
       ' aria-label="Modo rápido" /><i></i></label></div></div>' +
 
-      '<div class="card"><h2>Lembrete</h2>' +
+      '<div class="card">' + sectionHead("Lembrete", "Aviso local neste aparelho.") +
       '<div class="setting-row"><div class="grow"><strong>Lembrar de guardar</strong>' +
-      '<div class="muted small">Aviso neste aparelho, no horário escolhido, se ainda não houver depósito ' +
-      (rhythm() === "diario" ? "no dia" : rhythm() === "semanal" ? "na semana" : "no mês") + ". " +
-      "É um lembrete local: ele aparece quando o aplicativo está aberto ou ao abrir depois do horário — " +
-      "não é mensagem enviada por servidor.</div></div>" +
+      infoList(["Avisa no horário escolhido se ainda não houver depósito " +
+        (rhythm() === "diario" ? "no dia" : rhythm() === "semanal" ? "na semana" : "no mês") + ".",
+        "Aparece com o aplicativo aberto ou ao abrir depois do horário.",
+        "Não é mensagem enviada por servidor."]) + "</div>" +
       '<label class="switch"><input type="checkbox" id="set-reminder"' + (s.reminderEnabled ? " checked" : "") +
       ' aria-label="Lembrete de guardar" /><i></i></label></div>' +
       '<div class="setting-row"><div class="grow"><strong>Horário</strong></div>' +
       '<input type="time" id="set-reminder-time" value="' + esc(s.reminderTime) + '" aria-label="Horário do lembrete" /></div>' +
       '<p class="field-status" id="reminder-status"></p></div>' +
 
-      '<div class="card"><h2>Meus desafios</h2>' + challengesHtml +
+      '<div class="card">' + sectionHead("Meus desafios", "Desafio ativo, arquivados e personalizados.") + challengesHtml +
       '<div class="actions"><button type="button" class="btn btn-primary" id="set-new-challenge">Novo desafio personalizado</button></div></div>' +
 
-      '<div class="card"><h2>Backup dos seus dados</h2>' +
-      '<p class="muted">Seus dados ficam <strong>só neste aparelho</strong> — nada é enviado para servidor. ' +
-      "Exporte o backup de vez em quando e guarde o arquivo em lugar seguro: é ele que salva seu " +
-      "progresso se trocar de celular. O dinheiro em si continua onde você guardou " +
-      "(caixinha, CDB, poupança...); o Cofre 317 só controla os depósitos.</p>" +
+      '<div class="card">' + sectionHead("Backup dos seus dados", "Proteja seu progresso ao trocar de aparelho.") +
+      infoList(["Seus dados ficam <strong>só neste aparelho</strong>; nada é enviado para servidor.",
+        "Exporte de vez em quando e guarde o arquivo em <strong>lugar seguro</strong>.",
+        "O dinheiro continua onde você guardou; o Cofre 317 só controla os depósitos."]) +
       '<div class="actions">' +
       '<button type="button" class="btn btn-primary" id="set-export">Exportar backup</button>' +
       '<label class="btn btn-outline file-btn" for="set-import-file">Escolher arquivo de backup (.json)</label>' +
@@ -1708,20 +1731,20 @@
       "</div>" +
       '<p class="field-status" id="backup-status" role="status" aria-live="polite"></p></div>' +
 
-      '<div class="card"><h2>Aplicativo</h2>' +
+      '<div class="card">' + sectionHead("Aplicativo", "Instalação e versão atual.") +
       '<div class="setting-row"><div class="grow"><strong>Instalar no aparelho</strong>' +
       '<div class="muted small">Vira um aplicativo na tela inicial, com ícone próprio e uso sem internet.</div></div>' +
       '<button type="button" class="btn btn-outline btn-small" id="set-install">Instalar</button></div>' +
       '<div class="setting-row"><span class="muted">Versão</span><strong>' + APP_VERSION + "</strong></div>" +
       "</div>" +
 
-      '<div class="card"><h2>Licença</h2>' + licenseInfoHtml() +
+      '<div class="card">' + sectionHead("Licença", "Validade e aparelhos deste código.") + licenseInfoHtml() +
       '<p class="muted small">' + esc(L.licenseTermLabel(license)) + "</p>" +
       '<div class="actions"><button type="button" class="btn btn-ghost" id="set-signout">Sair neste aparelho</button></div></div>' +
 
-      '<div class="card"><h2>Apagar tudo</h2>' +
-      '<p class="muted">Apaga todos os desafios e depósitos deste aparelho. A licença continua válida. ' +
-      "Exporte um backup antes, se quiser guardar o progresso.</p>" +
+      '<div class="card">' + sectionHead("Apagar tudo", "Remove os dados guardados neste aparelho.") +
+      infoList(["Apaga <strong>todos os desafios e depósitos</strong> deste aparelho.",
+        "A licença continua válida.", "Exporte um backup antes, se quiser guardar o progresso."]) +
       '<div class="actions"><button type="button" class="btn btn-danger" id="set-wipe">Apagar todos os dados</button></div></div>';
 
     bindRhythmChips();
@@ -1780,8 +1803,8 @@
   function openAccountForm(existing) {
     var a = existing || { name: "", bank: "", type: "Caixinha", lastDigits: "", note: "", primary: false };
     openModal(existing ? "Editar conta" : "Cadastrar conta",
-      '<p class="muted small">É só um lembrete de onde o dinheiro está guardado. O Cofre 317 não acessa ' +
-      "banco nem movimenta dinheiro, e os dados ficam só neste aparelho.</p>" +
+      infoList(["É só um <strong>lembrete</strong> de onde o dinheiro está guardado.",
+        "O Cofre 317 não acessa banco nem movimenta dinheiro.", "Os dados ficam só neste aparelho."]) +
       '<label for="acc-name">Apelido da conta</label>' +
       '<input id="acc-name" type="text" maxlength="80" placeholder="Ex.: Caixinha do Nubank" value="' + esc(a.name) + '" />' +
       '<label for="acc-bank">Banco ou instituição (opcional)</label>' +
@@ -1916,8 +1939,9 @@
 
   function wipeAllData() {
     openModal("Apagar todos os dados?",
-      "<p>Isso apaga <strong>todos os desafios e depósitos</strong> deste aparelho, sem desfazer. " +
-      "Para confirmar, digite <strong>APAGAR</strong> abaixo.</p>" +
+      infoList(["Apaga <strong>todos os desafios e depósitos</strong> deste aparelho.",
+        "Não tem como desfazer.",
+        "Para confirmar, digite <strong>APAGAR</strong> abaixo."]) +
       '<label for="wipe-confirm">Digite APAGAR</label>' +
       '<input id="wipe-confirm" type="text" autocomplete="off" autocapitalize="characters" />' +
       '<div class="actions">' +
@@ -2035,17 +2059,17 @@
     }
     if (isIOS()) {
       openModal("Instalar no iPhone/iPad",
-        "<p>No Safari, toque no botão <strong>Compartilhar</strong> (o quadrado com a seta para cima) " +
-        "e depois em <strong>“Adicionar à Tela de Início”</strong>. O Cofre 317 vira um aplicativo " +
-        "com ícone próprio e funciona sem internet.</p>" +
+        '<ol class="step-list"><li>No Safari, toque em <strong>Compartilhar</strong> (quadrado com seta para cima).</li>' +
+        "<li>Escolha <strong>“Adicionar à Tela de Início”</strong>.</li></ol>" +
+        '<p class="info-note">O Cofre 317 vira um aplicativo com ícone próprio e funciona sem internet.</p>' +
         '<div class="actions"><button type="button" class="btn btn-primary" id="ios-install-ok">Entendi</button></div>');
       $("ios-install-ok").addEventListener("click", closeModal);
       return;
     }
     openModal("Instalar aplicativo",
-      "<p>Abra o menu do navegador (⋮ ou ⋯) e escolha <strong>“Instalar aplicativo”</strong> ou " +
-      "<strong>“Adicionar à tela inicial”</strong>. Se a opção não aparecer, continue usando pelo " +
-      "navegador mesmo — funciona igual e sem internet depois da primeira visita.</p>" +
+      '<ol class="step-list"><li>Abra o menu do navegador (⋮ ou ⋯).</li>' +
+      "<li>Escolha <strong>“Instalar aplicativo”</strong> ou <strong>“Adicionar à tela inicial”</strong>.</li></ol>" +
+      '<p class="info-note">Se a opção não aparecer, continue pelo navegador: funciona igual e sem internet depois da primeira visita.</p>' +
       '<div class="actions"><button type="button" class="btn btn-primary" id="install-ok">Entendi</button></div>');
     $("install-ok").addEventListener("click", closeModal);
   }
