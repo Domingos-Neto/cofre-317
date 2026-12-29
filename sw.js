@@ -12,7 +12,7 @@
    recarregar; o cache é só a reserva offline. Ao publicar versão nova,
    aumente o número da versão do cache. */
 
-const CACHE_NAME = "cofre-317-shell-v7";
+const CACHE_NAME = "cofre-317-shell-v8";
 const SHELL = [
   "./",
   "index.html",

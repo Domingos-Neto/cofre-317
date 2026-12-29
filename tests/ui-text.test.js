@@ -35,7 +35,7 @@ test("v1.3.2: conquistas em grade 2 colunas com estado claro", () => {
 });
 
 test("v1.3.2: cache novo mantendo atualização automática", () => {
-  assert.match(sw, /cofre-317-shell-v7/);
+  assert.match(sw, /cofre-317-shell-v8/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
 });
@@ -56,4 +56,14 @@ test("v1.3.3: licença mesma fonte, projeção clara e rolagens internas", () =>
   assert.match(css, /\.table-filter-row, \.scroll-chips \{[^}]*mask-image:/s);
   assert.match(css, /\.backup-actions \.file-btn \{[^}]*white-space: normal/s);
   assert.match(css, /\.modal-body \{[^}]*scroll-padding-bottom: 96px/s);
+});
+
+test("v1.3.3 prints: botões e selects sem texto cortado", () => {
+  assert.match(css, /\.actions \.btn, \.actions \.file-btn \{[^}]*white-space: normal;[^}]*overflow: visible/s);
+  assert.match(css, /\.btn, \.file-btn \{[^}]*text-overflow: clip/s);
+  assert.match(css, /select \{[^}]*text-overflow: ellipsis;[^}]*padding-right: 38px/s);
+  assert.match(css, /#view-historico \.table-tools \{ grid-template-columns: 1fr 1fr; \}/);
+  assert.match(app, /Compartilhar progresso/);
+  assert.match(app, /Todos os lugares/);
+  assert.match(app, /Todas as contas/);
 });

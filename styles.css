@@ -789,3 +789,51 @@ html[data-theme="escuro"] .achievement.unlocked .ach-text small { color: var(--c
 .modal-body input, .modal-body select, .modal-body textarea,
 .modal-body button, .modal-body label { scroll-margin-bottom: 96px; }
 .modal-body::after { content: ""; display: block; height: 14px; }
+
+/* v1.3.3 (prints): nenhum botão/select com texto cortado.
+   Botões lado a lado quebram o texto em 2 linhas centradas ou
+   empilham no mobile — nunca ellipsis cortando a esquerda. */
+.btn, .file-btn {
+  max-width: 100%; min-width: 0; white-space: normal;
+  overflow: visible; text-overflow: clip; text-align: center;
+  line-height: 1.2; overflow-wrap: break-word;
+}
+.actions { flex-wrap: wrap; }
+.actions .btn, .actions .file-btn {
+  flex: 1 1 150px; min-width: min(150px, 100%);
+  white-space: normal; overflow: visible; text-overflow: clip;
+  padding-inline: 12px; font-size: .95rem;
+}
+.selection-actions .btn { flex: 1 1 140px; min-width: min(140px, 100%); }
+.challenge-picker { flex-wrap: wrap; }
+.challenge-picker > div { flex: 1 1 200px; min-width: 0; }
+.challenge-picker .btn { flex: 1 1 140px; }
+.hero .actions .btn { flex: 1 1 140px; }
+.modal .actions .btn { flex: 1 1 130px; }
+.update-bar .btn { flex: 0 1 auto; }
+@media (max-width: 420px) {
+  .actions .btn, .actions .file-btn { flex-basis: 140px; padding-inline: 10px; }
+  .backup-actions { flex-wrap: wrap; }
+  .backup-actions .btn, .backup-actions .file-btn { flex-basis: 140px; }
+}
+
+/* Selects: uma linha com reticências e espaço reservado para a seta,
+   em qualquer largura (Histórico, Tabela, formulários, Ajustes). */
+select {
+  width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding-right: 38px;
+}
+.table-tools > div, .color-custom > div { min-width: 0; }
+.setting-row select, .setting-row input[type="time"] {
+  flex: 0 1 190px; width: min(190px, 100%); min-width: 0;
+}
+#view-historico .table-tools { grid-template-columns: 1fr 1fr; }
+#view-historico .table-tools > div:first-child { grid-column: 1 / -1; }
+@media (min-width: 700px) {
+  #view-historico .table-tools { grid-template-columns: 1fr 1fr 1fr; }
+  #view-historico .table-tools > div:first-child { grid-column: auto; }
+}
+.history-item { min-width: 0; }
+.history-item .meta { min-width: 0; overflow-wrap: anywhere; }
+.bottom-nav button { min-width: 0; padding-inline: 4px; }
