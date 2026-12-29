@@ -719,3 +719,73 @@ html[data-theme="escuro"] .achievement.unlocked .ach-text small { color: var(--c
   .info-row span { flex: 0 1 auto; }
   .achievement-grid .achievement { padding: 8px 9px; }
 }
+
+/* ---------- v1.3.3: correções do reteste ---------- */
+/* Ritmo: blocos só com a altura do conteúdo, sem respiro vazio. */
+.rhythm-card .info-block { height: auto; }
+.metric-grid { align-items: start; }
+.metric-grid .stat { min-height: 0; height: auto; justify-content: flex-start; }
+.metric-grid .stat small { margin-top: 1px; }
+
+/* Conquistas: grade uniforme, estado conquistada bem visível. */
+.achievement-grid { grid-auto-rows: 1fr; align-items: stretch; }
+.achievement-grid .achievement {
+  display: flex; width: 100%; height: 100%; min-height: 58px;
+  border-radius: 14px;
+}
+.achievement-grid .achievement.unlocked {
+  background: linear-gradient(160deg, var(--gold-soft), var(--challenge-soft));
+  color: var(--text); border: 1.5px solid var(--gold-bright);
+  box-shadow: inset 4px 0 0 var(--gold-bright), var(--shadow-soft);
+}
+.achievement-grid .achievement.unlocked .ach-star { color: var(--gold); font-size: 1.15rem; }
+.achievement-grid .achievement.locked {
+  background: var(--surface-2); color: var(--muted);
+  border: 1px dashed var(--border); box-shadow: none;
+}
+
+/* Tabela: chips rolam por dentro, com sombra indicando continuação;
+   Modo rápido nunca fica cortado pela página. Legenda em uma linha. */
+.table-card { min-width: 0; overflow: hidden; }
+.table-filter-row, .scroll-chips {
+  max-width: 100%; overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-x: contain; scroll-padding-inline: 12px;
+  padding: 2px 18px 6px 2px;
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 22px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+.table-filter-row .chip, .scroll-chips .chip { flex: 0 0 auto; }
+.legend {
+  flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+  white-space: nowrap; padding-bottom: 4px; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+}
+.legend::-webkit-scrollbar { display: none; }
+.legend-item { flex: 0 0 auto; white-space: nowrap; }
+
+/* Ajustes: ações de desafio/conta cabem na largura do cartão e rolam
+   internamente, sem empurrar nem estourar a página. */
+.card, .setting-row, .setting-row .grow { min-width: 0; }
+.setting-row .grow { overflow-wrap: anywhere; }
+.challenge-actions, .account-actions { width: 100%; }
+
+/* Backup: os dois botões dividem a linha e o texto cabe inteiro. */
+.backup-actions { flex-wrap: nowrap; }
+.backup-actions .btn, .backup-actions .file-btn {
+  flex: 1 1 0; min-width: 0; white-space: normal; overflow: visible;
+  text-overflow: clip; text-align: center; line-height: 1.2;
+  padding-inline: 10px;
+}
+@media (max-width: 340px) {
+  .backup-actions { flex-direction: column; }
+  .backup-actions .btn, .backup-actions .file-btn { width: 100%; }
+}
+
+/* Diálogo: último campo sempre acima do rodapé fixo de ações. */
+.modal-body {
+  scroll-padding-bottom: 96px;
+  padding-bottom: calc(30px + env(safe-area-inset-bottom));
+}
+.modal-body input, .modal-body select, .modal-body textarea,
+.modal-body button, .modal-body label { scroll-margin-bottom: 96px; }
+.modal-body::after { content: ""; display: block; height: 14px; }

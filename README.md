@@ -101,6 +101,13 @@ testado em produção pelo Domingos em 26/12/2026.
   mesma altura com sequência curta, conquistas em grade de 2 colunas
   (conquistada/bloqueada) e explicações do app em subtítulos, listas e
   linhas rótulo/valor — mesmo conteúdo, sem parágrafos longos repetidos.
+- **Correções do reteste (v1.3.3, 28/12/2026):** data da licença
+  consistente na faixa e em Ajustes (America/Fortaleza, mesma fonte),
+  conquistas em grade uniforme com selo conquistada, blocos de ritmo
+  sem altura vazia, projeção explicando depósitos no mesmo dia,
+  chips/legenda da Tabela e ações de desafio com rolagem interna
+  indicada, botão de importar backup cabendo na tela e último campo
+  do diálogo acima do rodapé.
 - **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
   ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
   apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como

@@ -5,14 +5,14 @@
    de licenças nem qualquer outro domínio. Os dados do usuário ficam no
    IndexedDB e não são tocados por atualizações.
 
-   Atualização (v1.3.1, mantida na v1.3.2): o SW novo NÃO espera as abas fecharem —
+   Atualização (v1.3.1, mantida até a v1.3.3): o SW novo NÃO espera as abas fecharem —
    skipWaiting na instalação + clients.claim na ativação, e a página
    recarrega uma única vez ao trocar o controlador. HTML/JS/CSS são
    network-first (revalidando), então versão nova chega ao reabrir ou
    recarregar; o cache é só a reserva offline. Ao publicar versão nova,
    aumente o número da versão do cache. */
 
-const CACHE_NAME = "cofre-317-shell-v6";
+const CACHE_NAME = "cofre-317-shell-v7";
 const SHELL = [
   "./",
   "index.html",
@@ -52,9 +52,10 @@ self.addEventListener("activate", (event) => {
 });
 
 function networkFirst(request, cacheKey) {
-  /* no-cache revalida no servidor (ETag): pega versão nova sem baixar
-     tudo de novo quando nada mudou. Offline, cai para o cache. */
-  return fetch(request.url, { cache: "no-cache", credentials: "same-origin" })
+  /* no-store ignora o cache HTTP (Pages guarda por minutos):
+     versão nova chega já na reabertura. Offline, cai para o cache
+     do shell, que continua sendo atualizado a cada resposta boa. */
+  return fetch(request.url, { cache: "no-store", credentials: "same-origin" })
     .then((response) => {
       if (response && response.ok) {
         const copy = response.clone();

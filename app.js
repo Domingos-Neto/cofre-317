@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.2";
+  var APP_VERSION = "1.3.3";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -161,7 +161,7 @@
   var selectionChallengeId = null;
   var deferredInstall = null;
 
-  function todayISO() { return L.toISODate(new Date()); }
+  function todayISO() { return L.fortalezaTodayISO(); }
   function activeChallenge() {
     return state.challenges.filter(function (c) { return c.id === state.activeId; })[0] ||
       state.challenges[0];
@@ -568,15 +568,38 @@
         ["Término previsto", esc(L.formatDateBR(proj.projectedDate))],
         ["Prazo estimado", proj.daysLeft + (proj.daysLeft === 1 ? " dia" : " dias")]]);
     } else {
+      var recentCount = proj.recentCount || 0;
+      var distinctDays = proj.distinctDays || 0;
+      var missingDeposits = proj.missingDeposits == null
+        ? Math.max(0, (proj.minDeposits || 3) - recentCount) : proj.missingDeposits;
+      var missingDays = proj.missingDays == null
+        ? Math.max(0, (proj.minDays || 2) - distinctDays) : proj.missingDays;
+      var projNote;
+      if (recentCount >= (proj.minDeposits || 3) && missingDays > 0) {
+        projNote = "Você já fez " + recentCount + " depósitos, mas " +
+          (distinctDays === 1 ? "todos no mesmo dia" : "em apenas " + distinctDays + " dia") +
+          ". Para prever pelo ritmo real, guarde também em " +
+          (missingDays === 1 ? "outro dia" : "mais " + missingDays + " dias diferentes") +
+          " — assim a média não fica baseada em um único dia.";
+      } else if (missingDeposits > 0 && missingDays > 0) {
+        projNote = "Faltam " + missingDeposits + (missingDeposits === 1 ? " depósito" : " depósitos") +
+          ", incluindo guardar em " + (missingDays === 1 ? "outro dia" : missingDays + " dias diferentes") +
+          ", para a previsão pelo ritmo real aparecer.";
+      } else if (missingDeposits > 0) {
+        projNote = "Faltam " + missingDeposits + (missingDeposits === 1 ? " depósito" : " depósitos") +
+          " nos últimos 30 dias para a previsão pelo ritmo real aparecer.";
+      } else {
+        projNote = "A estimativa pelo ritmo escolhido, acima, já vale desde o primeiro quadradinho.";
+      }
       projHtml = infoBlock("Previsão pelo ritmo real", [
         ["Situação", "Ainda sem base suficiente"],
-        ["Base necessária", (proj.minDeposits || 3) + " depósitos em " + (proj.minDays || 2) + " dias diferentes"],
-        ["Nos últimos 30 dias", (proj.recentCount || 0) + ((proj.recentCount || 0) === 1 ? " depósito" : " depósitos")]],
-        "A estimativa pelo ritmo escolhido, acima, já vale desde o primeiro quadradinho.");
+        ["Depósitos recentes", recentCount + " de " + (proj.minDeposits || 3)],
+        ["Dias com depósito", distinctDays + " de " + (proj.minDays || 2) + " dias diferentes"]],
+        projNote);
     }
     var achievementsHtml = L.ACHIEVEMENTS.map(function (a) {
       var has = unlocked.indexOf(a.id) !== -1;
-      return '<div class="achievement' + (has ? " unlocked" : " locked") + '">' +
+      return '<div class="achievement' + (has ? " unlocked" : " locked") + '" role="listitem" aria-label="' + esc(a.label) + ': ' + (has ? "conquistada" : "bloqueada") + '">' +
         '<span class="ach-star' + (has ? "" : " off") + '" aria-hidden="true">' + (has ? "★" : "☆") + "</span>" +
         '<span class="ach-text"><strong>' + esc(a.label) + "</strong><small>" +
         (has ? "Conquistada" : "Bloqueada") + "</small></span></div>";
@@ -610,7 +633,7 @@
 
       '<div class="card">' +
       sectionHead("Conquistas", unlocked.length + " de " + L.ACHIEVEMENTS.length + " conquistadas.") +
-      '<div class="achievement-grid">' + achievementsHtml + "</div>" +
+      '<div class="achievement-grid" role="list">' + achievementsHtml + "</div>" +
       (stats.complete
         ? '<div class="actions"><button type="button" class="btn btn-primary" id="home-completion">Ver tela de conclusão</button></div>'
         : "") +
@@ -676,7 +699,7 @@
     }).join("");
 
     var legendHtml = bands.map(function (b) {
-      return "<span><i class=\"band-swatch band-" + b.index + '"></i>' +
+      return '<span class="legend-item"><i class="band-swatch band-' + b.index + '"></i>' +
         esc(L.formatBRL(b.fromCents)) + " a " + esc(L.formatBRL(b.toCents)) + "</span>";
     }).join("");
 
@@ -733,7 +756,7 @@
       '<option value="compacta"' + (state.settings.density === "compacta" ? " selected" : "") + ">Compacto</option>" +
       "</select></div></div>" +
 
-      '<div class="chip-row" role="group" aria-label="Filtrar quadradinhos">' +
+      '<div class="chip-row table-filter-row" role="group" aria-label="Filtrar quadradinhos (role para o lado para ver Modo rápido)">' +
       [["todos", "Todos"], ["pendentes", "Pendentes"], ["concluidos", "Concluídos"]].map(function (f) {
         return '<button type="button" class="chip" data-status-filter="' + f[0] + '" aria-pressed="' +
           (tableFilter.status === f[0]) + '">' + f[1] + "</button>";
@@ -1626,15 +1649,16 @@
   /* ---------------- ajustes ---------------- */
   function licenseInfoHtml() {
     if (!license) return "<p class=\"muted\">Licença não carregada.</p>";
-    var expires = license.expiresAt ? new Date(license.expiresAt) : null;
+    var status = L.licenseStatus(license.expiresAt, L.fortalezaTodayISO());
+    var offlineISO = L.licenseDateISO(offlineUntil);
     var rows = [];
     if (license.customerName) rows.push(["Cliente", license.customerName]);
     rows.push(["Situação", license.status === "active" ? "Ativa" : (license.status || "Ativa")]);
-    if (expires && !isNaN(expires)) rows.push(["Válida até", L.formatDateBR(L.toISODate(expires))]);
+    if (status.expiresISO) rows.push(["Válida até", L.formatDateBR(status.expiresISO)]);
     if (typeof license.deviceCount === "number" && typeof license.maxDevices === "number") {
       rows.push(["Aparelhos", license.deviceCount + " de " + license.maxDevices + " utilizados"]);
     }
-    if (offlineUntil) rows.push(["Uso sem internet", "liberado até " + L.formatDateBR(L.toISODate(offlineUntil))]);
+    if (offlineISO) rows.push(["Uso sem internet", "liberado até " + L.formatDateBR(offlineISO)]);
     return rows.map(function (r) {
       return '<div class="setting-row"><span class="muted">' + esc(r[0]) + "</span><strong>" + esc(r[1]) + "</strong></div>";
     }).join("");
@@ -1724,9 +1748,9 @@
       infoList(["Seus dados ficam <strong>só neste aparelho</strong>; nada é enviado para servidor.",
         "Exporte de vez em quando e guarde o arquivo em <strong>lugar seguro</strong>.",
         "O dinheiro continua onde você guardou; o Cofre 317 só controla os depósitos."]) +
-      '<div class="actions">' +
+      '<div class="actions backup-actions">' +
       '<button type="button" class="btn btn-primary" id="set-export">Exportar backup</button>' +
-      '<label class="btn btn-outline file-btn" for="set-import-file">Escolher arquivo de backup (.json)</label>' +
+      '<label class="btn btn-outline file-btn" for="set-import-file">Importar backup (.json)</label>' +
       '<input type="file" id="set-import-file" accept="application/json,.json" class="visually-hidden" />' +
       "</div>" +
       '<p class="field-status" id="backup-status" role="status" aria-live="polite"></p></div>' +
@@ -2113,6 +2137,9 @@
       document.addEventListener("visibilitychange", function () {
         if (document.visibilityState === "visible") checkForUpdate();
       });
+      window.addEventListener("focus", checkForUpdate);
+      window.addEventListener("pageshow", checkForUpdate);
+      window.addEventListener("online", checkForUpdate);
     }).catch(function () { /* sem service worker, o app ainda funciona online */ });
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (!hadController || reloadingForUpdate) return;

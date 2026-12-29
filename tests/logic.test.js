@@ -599,3 +599,41 @@ test("v1.3.0: projeção explica mínimo; backup export/import local e antigo", 
   assert.throws(() => L.parseBackup("{quebrado"), /backup válido/);
   assert.throws(() => L.parseBackup('{"app":"outro"}'), /não é um backup/);
 });
+
+
+test("v1.3.3: data da licença consistente em Fortaleza (faixa = Ajustes)", () => {
+  // 02:30 UTC = 23:30 do dia anterior em Fortaleza: cortar em UTC daria 29/12.
+  const expiresAt = "2029-12-29T02:30:00.000Z";
+  assert.equal(L.licenseDateISO(expiresAt), "2029-12-28");
+  assert.equal(L.licenseDateISO(new Date(expiresAt)), "2029-12-28");
+  assert.equal(L.licenseDateISO("2029-12-28"), "2029-12-28"); // data pura preservada
+  const status = L.licenseStatus(expiresAt, "2026-12-28");
+  assert.equal(status.expiresISO, "2029-12-28");
+  assert.match(status.label, /28\/12\/2029/);
+  assert.match(L.licenseTermLabel({ expiresAt, maxDevices: 2 }), /28\/12\/2029/);
+  assert.equal(L.licenseDateISO("lixo"), "");
+  assert.equal(L.licenseDateISO(null), "");
+});
+
+test("v1.3.3: conquistas — primeiro depósito conquistada e contador", () => {
+  const ch = L.defaultChallenge("2026-12-28");
+  assert.equal(L.unlockedAchievements(L.challengeStats(ch)).length, 0);
+  const one = L.applyDeposit(ch, 0, { date: "2026-12-28", place: "Caixinha", note: "" });
+  const unlocked = L.unlockedAchievements(L.challengeStats(one));
+  assert.deepEqual(unlocked.map((a) => a.id), ["primeiro"]);
+  assert.equal(unlocked[0].label, "Primeiro depósito");
+});
+
+test("v1.3.3: projeção com 6 depósitos hoje explica que falta outro dia", () => {
+  let ch = L.defaultChallenge("2026-12-28");
+  for (let i = 0; i < 6; i++) {
+    ch = L.applyDeposit(ch, i, { date: "2026-12-28", place: "Caixinha", note: "" });
+  }
+  const proj = L.projection(ch, "2026-12-28");
+  assert.equal(proj.sufficient, false);
+  assert.equal(proj.recentCount, 6);
+  assert.equal(proj.distinctDays, 1);
+  assert.equal(proj.missingDeposits, 0);
+  assert.equal(proj.missingDays, 1);
+  assert.deepEqual(proj.recentDates, ["2026-12-28"]);
+});

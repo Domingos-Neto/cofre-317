@@ -10,7 +10,7 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 
 test("v1.3.2: ritmo em blocos rotulados, sem os parágrafos longos antigos", () => {
-  assert.match(app, /APP_VERSION = "1\.3\.2"/);
+  assert.match(app, /APP_VERSION = "1\.3\.3"/);
   for (const label of [
     "Seu ritmo de economia",
     "Para terminar em 1 ano",
@@ -19,7 +19,7 @@ test("v1.3.2: ritmo em blocos rotulados, sem os parágrafos longos antigos", () 
     "Ritmo necessário",
     "Valor médio",
     "Término estimado",
-    "Base necessária"
+    "Dias com depósito"
   ]) assert.ok(app.includes(label), label);
   assert.doesNotMatch(app, /Ainda falta guardar <strong>/);
   assert.doesNotMatch(app, /sequência de meses com depósito/);
@@ -31,11 +31,29 @@ test("v1.3.2: conquistas em grade 2 colunas com estado claro", () => {
   assert.match(app, /Conquistada/);
   assert.match(app, /Bloqueada/);
   assert.match(css, /\.achievement-grid \{[^}]*grid-template-columns: repeat\(2,/s);
-  assert.match(css, /\.metric-grid \.stat \{[^}]*min-height: 76px/s);
+  assert.match(css, /\.metric-grid \.stat \{[^}]*min-height: 0/s);
 });
 
 test("v1.3.2: cache novo mantendo atualização automática", () => {
-  assert.match(sw, /cofre-317-shell-v6/);
+  assert.match(sw, /cofre-317-shell-v7/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
+});
+
+
+test("v1.3.3: licença mesma fonte, projeção clara e rolagens internas", () => {
+  assert.match(app, /licenseStatus\(license\.expiresAt, L\.fortalezaTodayISO\(\)\)/);
+  assert.match(app, /status\.expiresISO/);
+  assert.match(app, /licenseDateISO\(offlineUntil\)/);
+  assert.doesNotMatch(app, /toISODate\(expires\)|toISODate\(offlineUntil\)/);
+  assert.match(app, /todos no mesmo dia/);
+  assert.match(app, /Dias com depósito/);
+  assert.match(app, /table-filter-row/);
+  assert.match(app, /Importar backup \(\.json\)/);
+  assert.match(css, /\.achievement-grid \{[^}]*grid-auto-rows: 1fr/s);
+  assert.match(css, /\.metric-grid \.stat \{ min-height: 0;/);
+  assert.match(css, /\.legend \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto/s);
+  assert.match(css, /\.table-filter-row, \.scroll-chips \{[^}]*mask-image:/s);
+  assert.match(css, /\.backup-actions \.file-btn \{[^}]*white-space: normal/s);
+  assert.match(css, /\.modal-body \{[^}]*scroll-padding-bottom: 96px/s);
 });

@@ -1,5 +1,5 @@
 "use strict";
-/* Testes do service worker (atualização v1.3.1/v1.3.2). Rode: node --test tests/
+/* Testes do service worker (atualização v1.3.1–v1.3.3). Rode: node --test tests/
    Simula um aparelho preso na versão antiga: caches velhos presentes,
    rede servindo a versão nova. Garante skipWaiting, claim, limpeza dos
    caches antigos, network-first em JS/HTML e reserva offline. */
@@ -107,7 +107,7 @@ test("install: guarda shell novo ignorando cache HTTP e skipWaiting imediato", a
   w.fire("install", ev);
   await ev.done();
   assert.equal(w.calls.skipWaiting, 1);
-  const shell = w.stores.get("cofre-317-shell-v6");
+  const shell = w.stores.get("cofre-317-shell-v7");
   assert.ok(shell, "cache v5 criado");
   assert.equal(shell.get(BASE + "app.js"), "NOVO:app.js");
   assert.ok(w.calls.fetches.every((f) => f.cache === "reload"), "shell buscado com cache:reload");
@@ -117,7 +117,7 @@ test("activate: apaga caches antigos (v3/v4) e assume as páginas (claim)", asyn
   const w = makeWorld();
   const inst = lifecycleEvent(); w.fire("install", inst); await inst.done();
   const act = lifecycleEvent(); w.fire("activate", act); await act.done();
-  assert.deepEqual([...w.stores.keys()], ["cofre-317-shell-v6"]);
+  assert.deepEqual([...w.stores.keys()], ["cofre-317-shell-v7"]);
   assert.equal(w.calls.claim, 1);
 });
 
@@ -127,7 +127,7 @@ test("fetch JS: network-first entrega versão nova mesmo com cache antigo", asyn
   w.fire("fetch", ev);
   const res = await ev.result();
   assert.equal(res.body, "NOVO:app.js");
-  assert.ok(w.calls.fetches.some((f) => f.cache === "no-cache"), "revalida com no-cache");
+  assert.ok(w.calls.fetches.some((f) => f.cache === "no-store"), "ignora cache HTTP com no-store");
 });
 
 test("fetch navegação offline: cai para o index.html em cache", async () => {

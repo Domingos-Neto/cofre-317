@@ -96,24 +96,38 @@
     return toISODate(now || new Date());
   }
 
+  /* Data civil de um instante da licença em America/Fortaleza.
+     Aceita Date ou texto ISO. Data pura (AAAA-MM-DD) é preservada;
+     data/hora com fuso é convertida, nunca cortada em UTC nem lida
+     no fuso do aparelho. É a ÚNICA fonte para faixa, Ajustes e prazo. */
+  function licenseDateISO(value) {
+    if (!value) return "";
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+      return value.trim();
+    }
+    var date = value instanceof Date ? value : new Date(value);
+    if (isNaN(date.getTime())) return "";
+    return fortalezaTodayISO(date);
+  }
+
   /* Situação da licença para a faixa do topo (mesmo padrão da Farmácia):
      discreta longe do fim, âmbar a <=30 dias, vermelha a <=7 dias. */
   function licenseStatus(expiresAt, todayISODate) {
-    var iso = expiresAt ? String(expiresAt).slice(0, 10) : "";
+    var iso = licenseDateISO(expiresAt);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-      return { key: "desconhecida", label: "Validade da licença não informada.", days: null };
+      return { key: "desconhecida", label: "Validade da licença não informada.", days: null, expiresISO: "" };
     }
     var days = daysBetween(todayISODate, iso);
-    if (days < 0) return { key: "expirada", days: days,
+    if (days < 0) return { key: "expirada", days: days, expiresISO: iso,
       label: "Licença expirada em " + formatDateBR(iso) + ". Renove para voltar a usar." };
-    if (days === 0) return { key: "critica", days: days,
+    if (days === 0) return { key: "critica", days: days, expiresISO: iso,
       label: "Licença vence hoje (" + formatDateBR(iso) + ") — renove para não parar." };
-    if (days <= 7) return { key: "critica", days: days,
+    if (days <= 7) return { key: "critica", days: days, expiresISO: iso,
       label: "Licença vence em " + days + (days === 1 ? " dia" : " dias") +
         " (" + formatDateBR(iso) + ") — renove para não parar." };
-    if (days <= 30) return { key: "vencendo", days: days,
+    if (days <= 30) return { key: "vencendo", days: days, expiresISO: iso,
       label: "Licença vence em " + days + " dias (" + formatDateBR(iso) + ") — renove para não parar." };
-    return { key: "ok", days: days, label: "Licença válida até " + formatDateBR(iso) + "." };
+    return { key: "ok", days: days, expiresISO: iso, label: "Licença válida até " + formatDateBR(iso) + "." };
   }
 
   /* Texto dinâmico do prazo real da licença (nunca fixo): usa a validade
@@ -122,7 +136,7 @@
     var maxDevices = license && typeof license.maxDevices === "number" ? license.maxDevices : 2;
     var devices = "em até " + maxDevices + (maxDevices === 1 ? " aparelho" : " aparelhos") +
       " com o mesmo código COFR";
-    var iso = license && license.expiresAt ? String(license.expiresAt).slice(0, 10) : "";
+    var iso = license ? licenseDateISO(license.expiresAt) : "";
     if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
       return "Acesso válido até " + formatDateBR(iso) + ", " + devices + ".";
     }
@@ -354,6 +368,9 @@
     if (recent.length < 3 || distinctCount < 2) {
       return { sufficient: false, recentCount: recent.length, distinctDays: distinctCount,
         minDeposits: 3, minDays: 2,
+        missingDeposits: Math.max(0, 3 - recent.length),
+        missingDays: Math.max(0, 2 - distinctCount),
+        recentDates: Object.keys(distinctDays).sort(),
         totalDeposits: depositList(challenge).length };
     }
     var sum30 = recent.reduce(function (acc, d) { return acc + d.valueCents; }, 0);
@@ -1124,6 +1141,7 @@
     formatDateShortBR: formatDateShortBR,
     maskMoneyInput: maskMoneyInput,
     fortalezaTodayISO: fortalezaTodayISO,
+    licenseDateISO: licenseDateISO,
     licenseStatus: licenseStatus,
     licenseTermLabel: licenseTermLabel,
     toISODate: toISODate,
