@@ -837,3 +837,161 @@ select {
 .history-item { min-width: 0; }
 .history-item .meta { min-width: 0; overflow-wrap: anywhere; }
 .bottom-nav button { min-width: 0; padding-inline: 4px; }
+
+/* ---------- v1.3.4: contraste claro/escuro + overflow na raiz ---------- */
+:root { --challenge-accent: #07402a; }
+html[data-theme="escuro"] { --challenge-accent: #7fd6a8; }
+
+/* Nenhum conteúdo empurra a página para o lado, em qualquer largura. */
+html, body { max-width: 100%; overflow-x: clip; }
+main, .card, .info-block, .stat, .table-card, .modal,
+.setting-row, .setting-row .grow, .history-item, .history-item .meta,
+.table-tools > div, .color-custom > div, .challenge-picker > div {
+  min-width: 0; max-width: 100%;
+}
+img, svg { max-width: 100%; }
+
+/* Contraste explícito de todos os cartões/blocos nos dois temas:
+   fundo sempre da superfície do tema, texto sempre do tema. */
+.card, .info-block, .stat, .table-status, .summary-strip,
+.suggestion-list li, .modal, .history-item, .empty {
+  color: var(--text);
+}
+.info-block { background: var(--surface-2); }
+.info-block.is-done { background: var(--challenge-soft); color: var(--text); }
+.info-block.is-pending { background: var(--gold-soft); color: var(--text); }
+html[data-theme="escuro"] .info-block.is-done {
+  background: color-mix(in srgb, var(--challenge-soft) 82%, var(--surface));
+}
+html[data-theme="escuro"] .info-block.is-pending {
+  background: color-mix(in srgb, var(--gold-soft) 82%, var(--surface));
+}
+.info-row span, .info-note, .section-subtitle { color: var(--muted); }
+.info-row strong, .info-block h3 { color: var(--text); }
+.hero .muted { opacity: .94; }
+.update-bar { background: var(--green-dark); color: #fff; }
+.toast { background: #07402a; color: #fff; }
+.suggestion-list li { background: var(--challenge-soft); }
+
+/* Texto de destaque com contraste garantido nos dois temas. */
+.stat b, .history-item .value,
+.achievement.unlocked .ach-text small,
+html[data-theme="escuro"] .stat b,
+html[data-theme="escuro"] .history-item .value,
+html[data-theme="escuro"] .achievement.unlocked .ach-text small {
+  color: var(--challenge-accent);
+}
+.btn-outline,
+html[data-theme="escuro"] .btn-outline {
+  color: var(--challenge-accent); border-color: var(--challenge-accent);
+}
+.bottom-nav button[aria-selected="true"],
+html[data-theme="escuro"] .bottom-nav button[aria-selected="true"] {
+  color: var(--challenge-accent);
+}
+
+/* Quadradinhos pendentes no escuro: fundos escuros, texto claro legível. */
+html[data-theme="escuro"] .square { color: var(--text); }
+html[data-theme="escuro"] .square.band-2 {
+  background: linear-gradient(165deg, var(--gold-soft), var(--surface-2));
+}
+html[data-theme="escuro"] .square.band-3 {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--gold-soft) 88%, var(--gold-bright)), var(--gold-soft));
+}
+html[data-theme="escuro"] .square.band-4 {
+  background: linear-gradient(165deg, color-mix(in srgb, var(--gold-soft) 72%, var(--gold-bright)), var(--gold-soft));
+}
+
+/* Conquistas: grade uniforme 2 colunas, sem estourar nem desigualar. */
+.achievement-grid {
+  display: grid; width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr; gap: 8px; align-items: stretch;
+}
+@media (min-width: 700px) {
+  .achievement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.achievement-grid .achievement {
+  display: flex; width: 100%; height: 100%; min-width: 0;
+  overflow: hidden;
+}
+.achievement-grid .ach-star { flex: none; }
+.achievement-grid .ach-text { min-width: 0; }
+.achievement-grid .ach-text strong { overflow-wrap: anywhere; }
+
+/* Tabela: filtros em grade contida — Modo rápido inteiro na 2ª linha,
+   sem rolagem lateral, sem máscara, sem corte em 360/412/540px. */
+.table-filter-row {
+  display: grid; width: 100%; max-width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px; overflow: visible; padding: 0;
+  mask-image: none; -webkit-mask-image: none;
+}
+.table-filter-row .chip {
+  width: 100%; min-width: 0; padding-inline: 6px;
+  white-space: normal; text-align: center; line-height: 1.2;
+}
+.table-filter-row #table-quick { grid-column: 1 / -1; }
+.legend {
+  display: grid; width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px; overflow: visible; white-space: normal;
+  font-size: .78rem; line-height: 1.3;
+}
+@media (min-width: 700px) {
+  .legend { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.legend-item { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.legend i { width: 11px; height: 11px; margin-right: 5px; }
+
+/* Ações de desafio/conta: grade 2x2 contida no mobile (sem rolagem,
+   sem botão fora da tela), linha flexível no desktop. */
+.challenge-actions, .account-actions {
+  display: grid; width: 100%; max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px; overflow: visible; padding: 0;
+  mask-image: none; -webkit-mask-image: none;
+}
+.challenge-actions .chip, .account-actions .chip {
+  width: 100%; min-width: 0; padding-inline: 8px;
+  white-space: normal; text-align: center; line-height: 1.2;
+}
+@media (min-width: 700px) {
+  .challenge-actions, .account-actions {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+}
+
+/* Compartilhar e backup: botões empilhados e inteiros no mobile. */
+@media (max-width: 640px) {
+  .share-actions, .backup-actions {
+    flex-direction: column; flex-wrap: nowrap;
+  }
+  .share-actions .btn, .backup-actions .btn {
+    width: 100%; flex: none; white-space: normal;
+  }
+}
+#set-import-file { display: none; }
+
+/* Selects: seta própria com espaço reservado e reticências reais —
+   "Todos os lugares"/"Todas as contas" nunca cortam sem aviso. */
+select {
+  appearance: none; -webkit-appearance: none;
+  width: 100%; max-width: 100%; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding-right: 42px;
+  background-color: var(--surface); color: var(--text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%235b6b60' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+html[data-theme="escuro"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23a7b5ab' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.table-tools, #view-historico .table-tools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 700px) {
+  .table-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
+  #view-historico .table-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

@@ -10,7 +10,7 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 
 test("v1.3.2: ritmo em blocos rotulados, sem os parágrafos longos antigos", () => {
-  assert.match(app, /APP_VERSION = "1\.3\.3"/);
+  assert.match(app, /APP_VERSION = "1\.3\.4"/);
   for (const label of [
     "Seu ritmo de economia",
     "Para terminar em 1 ano",
@@ -35,7 +35,7 @@ test("v1.3.2: conquistas em grade 2 colunas com estado claro", () => {
 });
 
 test("v1.3.2: cache novo mantendo atualização automática", () => {
-  assert.match(sw, /cofre-317-shell-v8/);
+  assert.match(sw, /cofre-317-shell-v9/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
 });

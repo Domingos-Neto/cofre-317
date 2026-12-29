@@ -108,6 +108,16 @@ testado em produção pelo Domingos em 26/12/2026.
   chips/legenda da Tabela e ações de desafio com rolagem interna
   indicada, botão de importar backup cabendo na tela e último campo
   do diálogo acima do rodapé.
+- **Contraste e overflow (v1.3.4, 28/12/2026):** fundo suave do desafio
+  sensível ao tema (escuro nunca recebe fundo claro com texto claro —
+  cartão “Meta da semana” ilegível corrigido) e cor de destaque de texto
+  com contraste ≥ 4,5 nos dois temas para qualquer cor; conquistas em
+  grade uniforme de 2 colunas, filtros da Tabela em grade contida com
+  “Modo rápido” inteiro na segunda linha, legenda compacta em grade,
+  ações de desafio/conta em grade 2×2 sem rolagem, Compartilhar e
+  backup empilhados no mobile, importar por botão próprio (sem campo
+  de arquivo nativo cortado) e selects com seta própria, espaço
+  reservado e reticências reais.
 - **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
   ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
   apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como

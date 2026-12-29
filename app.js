@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.3";
+  var APP_VERSION = "1.3.4";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -348,6 +348,7 @@
     var dark = pref === "escuro" ||
       (pref === "automatico" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.setAttribute("data-theme", dark ? "escuro" : "claro");
+    if (state) applyChallengeColor();
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#101613" : "#0b5d3b");
   }
@@ -378,8 +379,10 @@
     root.setProperty("--challenge", color);
     root.setProperty("--challenge-dark", L.mixColor(color, -0.28));
     root.setProperty("--challenge-darker", L.mixColor(color, -0.45));
+    var dark = document.documentElement.getAttribute("data-theme") === "escuro";
     root.setProperty("--challenge-light", L.mixColor(color, 0.25));
-    root.setProperty("--challenge-soft", L.mixColor(color, 0.88));
+    root.setProperty("--challenge-accent", L.challengeAccentColor(color, dark));
+    root.setProperty("--challenge-soft", L.challengeSoftColor(color, dark));
     root.setProperty("--challenge-text", L.contrastTextColor(color));
     root.setProperty("--challenge-band-0", L.mixColor(color, 0.30));
     root.setProperty("--challenge-band-1", L.mixColor(color, 0.15));
@@ -645,7 +648,7 @@
       '<div class="card">' + sectionHead("Compartilhar e imprimir", "Duas formas de mostrar ou acompanhar o progresso.") +
       infoList(["<strong>Compartilhar:</strong> gera uma imagem do progresso.",
         "<strong>Imprimir:</strong> tabela A4 para pintar também no papel."]) +
-      '<div class="actions">' +
+      '<div class="actions share-actions">' +
       '<button type="button" class="btn btn-primary" id="home-share">Compartilhar progresso</button>' +
       '<button type="button" class="btn btn-outline" id="home-print">Imprimir tabela (A4)</button>' +
       "</div></div>";
@@ -756,7 +759,7 @@
       '<option value="compacta"' + (state.settings.density === "compacta" ? " selected" : "") + ">Compacto</option>" +
       "</select></div></div>" +
 
-      '<div class="chip-row table-filter-row" role="group" aria-label="Filtrar quadradinhos (role para o lado para ver Modo rápido)">' +
+      '<div class="chip-row table-filter-row" role="group" aria-label="Filtrar quadradinhos">' +
       [["todos", "Todos"], ["pendentes", "Pendentes"], ["concluidos", "Concluídos"]].map(function (f) {
         return '<button type="button" class="chip" data-status-filter="' + f[0] + '" aria-pressed="' +
           (tableFilter.status === f[0]) + '">' + f[1] + "</button>";
@@ -1750,7 +1753,7 @@
         "O dinheiro continua onde você guardou; o Cofre 317 só controla os depósitos."]) +
       '<div class="actions backup-actions">' +
       '<button type="button" class="btn btn-primary" id="set-export">Exportar backup</button>' +
-      '<label class="btn btn-outline file-btn" for="set-import-file">Importar backup (.json)</label>' +
+      '<button type="button" class="btn btn-outline" id="set-import">Importar backup (.json)</button>' +
       '<input type="file" id="set-import-file" accept="application/json,.json" class="visually-hidden" />' +
       "</div>" +
       '<p class="field-status" id="backup-status" role="status" aria-live="polite"></p></div>' +
@@ -1811,6 +1814,7 @@
       btn.addEventListener("click", function () { manageChallenge(btn.dataset.manage, btn.dataset.id); });
     });
     $("set-export").addEventListener("click", exportBackup);
+    $("set-import").addEventListener("click", function () { $("set-import-file").click(); });
     $("set-import-file").addEventListener("change", importBackup);
     $("set-install").addEventListener("click", promptInstall);
     $("set-signout").addEventListener("click", function () {

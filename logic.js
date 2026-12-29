@@ -723,6 +723,38 @@
     return contrastWhite >= contrastDark ? "#ffffff" : "#17211a";
   }
 
+  /* Razão de contraste WCAG entre duas cores (1 a 21). */
+  function contrastRatio(a, b) {
+    var la = relativeLuminance(a);
+    var lb = relativeLuminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  /* Fundo suave do desafio sensível ao tema (v1.3.4): no claro, quase
+     branco tingido; no escuro, quase preto tingido. Nunca fundo claro
+     com texto claro — o cartão "Meta da semana" ilegível do reteste
+     vinha daqui (soft claro sobrescrevia o tema escuro). Os fatores
+     garantem contraste >= 4,5 do texto principal e do texto secundário
+     para qualquer cor da paleta ou personalizada, inclusive extremos. */
+  function challengeSoftColor(hex, dark) {
+    return mixColor(hex, dark ? -0.80 : 0.90);
+  }
+
+  /* Cor de destaque para TEXTO sobre os cartões do tema: clareia no
+     escuro / escurece no claro até atingir contraste >= 4,5 sobre o
+     fundo secundário do tema, mesmo com cor personalizada extrema. */
+  function challengeAccentColor(hex, dark) {
+    var bg = dark ? "#232c26" : "#f0ede2";
+    var amount = dark ? 0.35 : -0.10;
+    var step = dark ? 0.05 : -0.05;
+    var color = mixColor(hex, amount);
+    while (contrastRatio(color, bg) < 4.5 && Math.abs(amount) < 0.90) {
+      amount += step;
+      color = mixColor(hex, amount);
+    }
+    return color;
+  }
+
   /* ---------- ritmo de economia: diário / semanal / mensal ---------- */
 
   function normalizeRhythm(rhythm) {
@@ -1177,6 +1209,9 @@
     mixColor: mixColor,
     relativeLuminance: relativeLuminance,
     contrastTextColor: contrastTextColor,
+    contrastRatio: contrastRatio,
+    challengeSoftColor: challengeSoftColor,
+    challengeAccentColor: challengeAccentColor,
     normalizeRhythm: normalizeRhythm,
     periodStartISO: periodStartISO,
     addMonthsISO: addMonthsISO,
