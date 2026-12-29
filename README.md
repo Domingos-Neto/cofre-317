@@ -22,7 +22,8 @@ não usa a marca PrevTech.
   licenças existente (`https://prevtech-license-server.onrender.com`),
   mesmo fluxo `activate`/`validate` dos outros produtos, com
   `product: "cofre-317"`.
-- Acesso pensado para **36 meses em até 2 aparelhos** (celular + computador).
+- Acesso pelo prazo do código vendido (padrão comercial: **36 meses em até
+  2 aparelhos**); dentro do app o texto mostra a validade real do código.
 - Sem código de demonstração embutido.
 
 Publicado em https://domingos-neto.github.io/cofre-317/ (repositório
@@ -86,6 +87,14 @@ testado em produção pelo Domingos em 26/12/2026.
   lembrete local, backup JSON exportar/importar com validação e confirmação
   (inclui ritmo e contas; backup antigo importa com padrões), apagar tudo com
   confirmação reforçada (digitar APAGAR), instalar, versão e privacidade.
+
+- **Padrão compacto (v1.3.0, teste de 28/12/2026):** botões/chips/cores/nav
+  ~40–44px, toast pequeno no topo, diálogos com título fixo e rolagem
+  interna, filtros da Tabela compactos com chips em rolagem horizontal,
+  data curta (28/12) no quadradinho, prévia de edição com o progresso real
+  (exemplo rotulado na criação), máscara de dinheiro, importação de backup
+  com botão de arquivo claro e confirmação detalhada, e faixa de licença
+  no topo com validade e avisos a 30/7 dias (padrão Farmácia).
 
 ## Estrutura de arquivos
 

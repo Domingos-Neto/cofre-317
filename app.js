@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.2.0";
+  var APP_VERSION = "1.3.0";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -187,11 +187,11 @@
 
   /* ---------------- ritmo de economia e contas ---------------- */
   var RHYTHM_INFO = {
-    diario: { name: "Diário", period: "hoje", periodNoun: "dia", plural: "dias",
+    diario: { name: "Diário", period: "hoje", periodNoun: "dia", plural: "dias", metaLabel: "meta do dia",
       saveLabel: "Guardar hoje", streakLabel: "sequência de dias com depósito" },
-    semanal: { name: "Semanal", period: "esta semana", periodNoun: "semana", plural: "semanas",
+    semanal: { name: "Semanal", period: "esta semana", periodNoun: "semana", plural: "semanas", metaLabel: "meta da semana",
       saveLabel: "Guardar esta semana", streakLabel: "sequência de semanas com depósito" },
-    mensal: { name: "Mensal", period: "este mês", periodNoun: "mês", plural: "meses",
+    mensal: { name: "Mensal", period: "este mês", periodNoun: "mês", plural: "meses", metaLabel: "meta do mês",
       saveLabel: "Guardar este mês", streakLabel: "sequência de meses com depósito" }
   };
   function rhythm() { return L.normalizeRhythm(state && state.settings.rhythm); }
@@ -275,9 +275,17 @@
     }
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, undoFn ? 7000 : 3600);
+    toastTimer = setTimeout(hideToast, undoFn ? 5000 : 2600);
   }
   function hideToast() { $("toast").hidden = true; }
+
+  /* Máscara de dinheiro: digitar só números, formata 1.234,56 na hora. */
+  function bindMoneyMask(input) {
+    if (!input) return;
+    input.addEventListener("input", function () {
+      input.value = L.maskMoneyInput(input.value);
+    });
+  }
 
   /* ---------------- modal ---------------- */
   var lastFocus = null;
@@ -384,11 +392,23 @@
 
   function renderLicenseChip() {
     var el = $("header-license");
-    if (!license) { el.textContent = ""; return; }
-    var expires = license.expiresAt ? new Date(license.expiresAt) : null;
-    el.textContent = expires && !isNaN(expires)
-      ? "Licença ativa até " + L.formatDateBR(L.toISODate(expires))
-      : "Licença ativa";
+    var bar = $("license-bar");
+    if (!license) {
+      el.textContent = "";
+      if (bar) bar.hidden = true;
+      return;
+    }
+    el.textContent = "Licença ativa";
+    if (!bar) return;
+    var status = L.licenseStatus(license.expiresAt, L.fortalezaTodayISO());
+    bar.hidden = false;
+    bar.className = "license-bar" +
+      (status.key === "vencendo" ? " warn" :
+       (status.key === "critica" || status.key === "expirada") ? " danger" : "");
+    bar.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>' +
+      esc(status.label) + "</span>";
   }
 
   /* ---------------- gráficos SVG próprios ---------------- */
@@ -474,7 +494,7 @@
     } else {
       periodHtml = "<p>Ainda falta guardar <strong>" + info.period + "</strong>" +
         (rhythm() === "diario" ? "" : " (até " + esc(L.formatDateBR(period.deadline)) + ")") +
-        ". Um quadradinho já cumpre a meta do " + info.periodNoun + ".</p>";
+        ". Um quadradinho já cumpre a " + info.metaLabel + ".</p>";
     }
 
     var paceHtml;
@@ -524,8 +544,12 @@
         " guardados), a previsão de terminar é <strong>" + esc(L.formatDateBR(proj.projectedDate)) +
         "</strong>, daqui a " + proj.daysLeft + (proj.daysLeft === 1 ? " dia" : " dias") + ".</p>";
     } else {
-      projHtml = '<p class="muted">Ainda não há depósitos suficientes nos últimos 30 dias para prever ' +
-        "pelo ritmo real. Continue guardando que essa previsão aparece aqui.</p>";
+      projHtml = '<p class="muted">Previsão pelo ritmo real: ainda não dá para calcular. ' +
+        "Ela usa os depósitos dos últimos 30 dias e precisa de pelo menos " +
+        (proj.minDeposits || 3) + " depósitos em " + (proj.minDays || 2) + " dias diferentes" +
+        (proj.recentCount ? " — por enquanto há " + proj.recentCount +
+          (proj.recentCount === 1 ? " depósito" : " depósitos") + " nesse período" : "") +
+        ". A estimativa pelo ritmo escolhido, acima, já vale desde o primeiro quadradinho.</p>";
     }
 
     var achievementsHtml = L.ACHIEVEMENTS.map(function (a) {
@@ -620,7 +644,7 @@
         (selectionMode ? ' aria-pressed="' + selected + '"' : "") +
         ' aria-label="' + esc(label) + '">' +
         esc(L.formatBRL(values[idx]).replace("R$ ", "")) +
-        "<small>" + (dep ? esc(L.formatDateBR(dep.date)) : "nº " + (idx + 1)) + "</small></button>";
+        "<small>" + (dep ? esc(L.formatDateShortBR(dep.date)) : "nº " + (idx + 1)) + "</small></button>";
     }).join("");
 
     var legendHtml = bands.map(function (b) {
@@ -1085,7 +1109,7 @@
       "<p>Quanto você tem disponível para guardar " + rhythmInfo().period + "? Eu sugiro quadradinhos " +
       "pendentes que somam o mais perto possível desse valor, sem passar dele.</p>" +
       '<label for="sug-amount">Valor disponível (R$)</label>' +
-      '<input id="sug-amount" type="text" inputmode="decimal" placeholder="Ex.: 50,00" />' +
+      '<input id="sug-amount" type="text" inputmode="numeric" autocomplete="off" placeholder="Ex.: 50,00" />' +
       '<label for="sug-strategy">Estratégia</label>' +
       '<select id="sug-strategy">' + L.STRATEGIES.map(function (s) {
         return '<option value="' + s + '">' + esc(STRATEGY_LABELS[s]) + "</option>";
@@ -1155,6 +1179,7 @@
         L.formatBRL(current.totalCents) + ".");
       checkAchievements(before, updated);
     });
+    bindMoneyMask($("sug-amount"));
     $("sug-amount").focus();
   }
 
@@ -1289,9 +1314,9 @@
       '<div id="ch-color-preview" class="color-preview" aria-live="polite"></div>' +
       (isNew
         ? '<label for="ch-first">Primeiro depósito (R$)</label>' +
-          '<input id="ch-first" type="text" inputmode="decimal" value="1,00" />' +
+          '<input id="ch-first" type="text" inputmode="numeric" autocomplete="off" value="1,00" />' +
           '<label for="ch-step">Aumento a cada quadradinho (R$)</label>' +
-          '<input id="ch-step" type="text" inputmode="decimal" value="1,00" />' +
+          '<input id="ch-step" type="text" inputmode="numeric" autocomplete="off" value="1,00" />' +
           '<label for="ch-count">Quantidade de quadradinhos</label>' +
           '<input id="ch-count" type="number" min="1" max="1000" step="1" value="100" />' +
           '<div id="ch-preview" class="card" style="box-shadow:none;margin-top:14px" aria-live="polite"></div>'
@@ -1317,6 +1342,8 @@
       });
       var hexInput = $("ch-color-hex");
       if (document.activeElement !== hexInput) hexInput.value = color;
+      var realStats = isNew ? null : L.challengeStats(existing);
+      var previewPercent = realStats ? Math.min(100, realStats.percent) : 45;
       var previewSquares = [0.30, 0.15, 0, -0.16, -0.32].map(function (amount) {
         var bg = L.mixColor(color, amount);
         return '<span class="preview-square" style="background:' + bg + ";color:" +
@@ -1326,9 +1353,12 @@
         '<div class="preview-hero" style="background:linear-gradient(150deg,' +
         L.mixColor(color, -0.28) + "," + color + ");color:" + textColor + '">' +
         "<strong>" + esc($("ch-name").value.trim() || "Seu desafio") + "</strong>" +
-        '<div class="preview-progress"><div style="width:45%;background:' +
+        '<div class="preview-progress"><div style="width:' + previewPercent.toFixed(1) + '%;background:' +
         L.mixColor(color, 0.55) + '"></div></div>' +
-        "<span>45,0% · quadradinhos pintados nesta cor</span></div>" +
+        "<span>" + (realStats
+          ? pct(realStats.percent) + " · " + realStats.doneCount + " de " + existing.count +
+            " quadradinhos pintados nesta cor"
+          : "Exemplo de como fica: 45,0% pintado nesta cor") + "</span></div>" +
         '<div class="preview-row">' + previewSquares +
         '<button type="button" class="btn btn-small" style="background:' + color +
         ";color:" + textColor + '" tabindex="-1">Guardar</button></div>';
@@ -1373,6 +1403,8 @@
         esc(L.formatBRL(p.totalCents)) + "</strong>.";
     }
     if (isNew) {
+      bindMoneyMask($("ch-first"));
+      bindMoneyMask($("ch-step"));
       ["ch-first", "ch-step", "ch-count"].forEach(function (id) {
         $(id).addEventListener("input", updatePreview);
       });
@@ -1593,7 +1625,7 @@
         (c.archived ? ' <span class="achievement locked">arquivado</span>' : "") +
         '<div class="muted small">' + stats.doneCount + " de " + c.count + " · " +
         esc(L.formatBRL(stats.savedCents)) + " de " + esc(L.formatBRL(stats.totalCents)) + "</div></div></div>" +
-        '<div class="chip-row" style="margin-bottom:12px">' +
+        '<div class="chip-row scroll-chips challenge-actions">' +
         (c.id !== state.activeId
           ? '<button type="button" class="chip" data-manage="ativar" data-id="' + esc(c.id) + '">Usar este</button>' : "") +
         '<button type="button" class="chip" data-manage="editar" data-id="' + esc(c.id) + '">Editar</button>' +
@@ -1615,7 +1647,7 @@
         (a.note ? " · " + esc(a.note) : "") + "</div>" +
         '<div class="muted small">' + t.count + (t.count === 1 ? " depósito" : " depósitos") +
         " · " + esc(L.formatBRL(t.totalCents)) + " guardados nesta conta</div></div></div>" +
-        '<div class="chip-row" style="margin-bottom:12px">' +
+        '<div class="chip-row scroll-chips account-actions">' +
         (a.primary ? "" :
           '<button type="button" class="chip" data-account-primary="' + esc(a.id) + '">Tornar principal</button>') +
         '<button type="button" class="chip" data-account-edit="' + esc(a.id) + '">Editar</button>' +
@@ -1671,9 +1703,10 @@
       "(caixinha, CDB, poupança...); o Cofre 317 só controla os depósitos.</p>" +
       '<div class="actions">' +
       '<button type="button" class="btn btn-primary" id="set-export">Exportar backup</button>' +
-      '<button type="button" class="btn btn-outline" id="set-import">Importar backup</button>' +
-      '<input type="file" id="set-import-file" accept="application/json,.json" hidden />' +
-      "</div></div>" +
+      '<label class="btn btn-outline file-btn" for="set-import-file">Escolher arquivo de backup (.json)</label>' +
+      '<input type="file" id="set-import-file" accept="application/json,.json" class="visually-hidden" />' +
+      "</div>" +
+      '<p class="field-status" id="backup-status" role="status" aria-live="polite"></p></div>' +
 
       '<div class="card"><h2>Aplicativo</h2>' +
       '<div class="setting-row"><div class="grow"><strong>Instalar no aparelho</strong>' +
@@ -1683,7 +1716,7 @@
       "</div>" +
 
       '<div class="card"><h2>Licença</h2>' + licenseInfoHtml() +
-      '<p class="muted small">Acesso por 36 meses em até 2 aparelhos (celular + computador) com o mesmo código COFR.</p>' +
+      '<p class="muted small">' + esc(L.licenseTermLabel(license)) + "</p>" +
       '<div class="actions"><button type="button" class="btn btn-ghost" id="set-signout">Sair neste aparelho</button></div></div>' +
 
       '<div class="card"><h2>Apagar tudo</h2>' +
@@ -1731,7 +1764,6 @@
       btn.addEventListener("click", function () { manageChallenge(btn.dataset.manage, btn.dataset.id); });
     });
     $("set-export").addEventListener("click", exportBackup);
-    $("set-import").addEventListener("click", function () { $("set-import-file").click(); });
     $("set-import-file").addEventListener("change", importBackup);
     $("set-install").addEventListener("click", promptInstall);
     $("set-signout").addEventListener("click", function () {
@@ -1826,13 +1858,21 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    var status = $("backup-status");
+    if (status) status.textContent = "Backup exportado: " + a.download + ". Guarde o arquivo em lugar seguro.";
     toast("Backup exportado. Guarde o arquivo em lugar seguro.");
+  }
+
+  function backupStatus(text) {
+    var status = $("backup-status");
+    if (status) status.textContent = text;
   }
 
   function importBackup(e) {
     var file = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!file) return;
+    backupStatus("Lendo o arquivo " + file.name + "…");
     var readText = file.text ? file.text() : new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onload = function () { resolve(String(reader.result || "")); };
@@ -1844,22 +1884,32 @@
       try {
         parsed = L.parseBackup(text);
       } catch (err) {
+        backupStatus(err.message + " Nada foi alterado.");
         toast(err.message);
         return;
       }
-      var count = parsed.state.challenges.length;
+      var incoming = L.backupSummary(parsed.state);
+      var current = L.backupSummary(state);
       confirmModal("Importar backup?",
-        "O backup tem " + count + (count === 1 ? " desafio" : " desafios") +
-        " e vai substituir todos os dados atuais deste aparelho. Não tem desfazer.",
+        "Arquivo: " + file.name + ". O backup tem " + incoming.challenges +
+        (incoming.challenges === 1 ? " desafio" : " desafios") + ", " + incoming.deposits +
+        (incoming.deposits === 1 ? " depósito" : " depósitos") + " e " + incoming.accounts +
+        (incoming.accounts === 1 ? " conta" : " contas") +
+        ". Ele vai substituir os dados atuais deste aparelho (" + current.challenges +
+        (current.challenges === 1 ? " desafio" : " desafios") + ", " + current.deposits +
+        (current.deposits === 1 ? " depósito" : " depósitos") + "). Não tem desfazer.",
         "Substituir dados", true).then(function (ok) {
-        if (!ok) return;
+        if (!ok) { backupStatus("Importação cancelada. Nada foi alterado."); return; }
         state = parsed.state;
         saveState();
         applyTheme();
         render();
+        backupStatus("Backup importado com sucesso: " + incoming.deposits +
+          (incoming.deposits === 1 ? " depósito restaurado." : " depósitos restaurados."));
         toast("Backup importado. Bom te ver de volta!");
       });
     }).catch(function () {
+      backupStatus("Não foi possível ler esse arquivo. Nada foi alterado.");
       toast("Não foi possível ler esse arquivo.");
     });
   }

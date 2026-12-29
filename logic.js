@@ -68,6 +68,68 @@
     return p[2] + "/" + p[1] + "/" + p[0];
   }
 
+  /* Data curta para caber no quadradinho: "28/12". */
+  function formatDateShortBR(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "—";
+    var p = iso.slice(0, 10).split("-");
+    return p[2] + "/" + p[1];
+  }
+
+  /* Máscara de dinheiro ao digitar: só dígitos viram centavos.
+     "5" -> "0,05"; "5000" -> "50,00"; "" -> "". */
+  function maskMoneyInput(text) {
+    var digits = String(text == null ? "" : text).replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    if (!digits) return "";
+    var cents = parseInt(digits, 10);
+    return formatBRL(cents).replace("R$ ", "");
+  }
+
+  /* Hoje em America/Fortaleza, independente do fuso do aparelho. */
+  function fortalezaTodayISO(now) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza",
+        year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now || new Date());
+      var v = {};
+      parts.forEach(function (part) { v[part.type] = part.value; });
+      if (v.year && v.month && v.day) return v.year + "-" + v.month + "-" + v.day;
+    } catch (e) { /* cai para a data local */ }
+    return toISODate(now || new Date());
+  }
+
+  /* Situação da licença para a faixa do topo (mesmo padrão da Farmácia):
+     discreta longe do fim, âmbar a <=30 dias, vermelha a <=7 dias. */
+  function licenseStatus(expiresAt, todayISODate) {
+    var iso = expiresAt ? String(expiresAt).slice(0, 10) : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      return { key: "desconhecida", label: "Validade da licença não informada.", days: null };
+    }
+    var days = daysBetween(todayISODate, iso);
+    if (days < 0) return { key: "expirada", days: days,
+      label: "Licença expirada em " + formatDateBR(iso) + ". Renove para voltar a usar." };
+    if (days === 0) return { key: "critica", days: days,
+      label: "Licença vence hoje (" + formatDateBR(iso) + ") — renove para não parar." };
+    if (days <= 7) return { key: "critica", days: days,
+      label: "Licença vence em " + days + (days === 1 ? " dia" : " dias") +
+        " (" + formatDateBR(iso) + ") — renove para não parar." };
+    if (days <= 30) return { key: "vencendo", days: days,
+      label: "Licença vence em " + days + " dias (" + formatDateBR(iso) + ") — renove para não parar." };
+    return { key: "ok", days: days, label: "Licença válida até " + formatDateBR(iso) + "." };
+  }
+
+  /* Texto dinâmico do prazo real da licença (nunca fixo): usa a validade
+     devolvida pelo servidor e o limite de aparelhos, quando informados. */
+  function licenseTermLabel(license) {
+    var maxDevices = license && typeof license.maxDevices === "number" ? license.maxDevices : 2;
+    var devices = "em até " + maxDevices + (maxDevices === 1 ? " aparelho" : " aparelhos") +
+      " com o mesmo código COFR";
+    var iso = license && license.expiresAt ? String(license.expiresAt).slice(0, 10) : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      return "Acesso válido até " + formatDateBR(iso) + ", " + devices + ".";
+    }
+    return "Acesso pelo prazo do seu código, " + devices +
+      ". A validade aparece aqui e na faixa do topo depois da ativação.";
+  }
+
   function toISODate(date) {
     var y = date.getFullYear();
     var m = String(date.getMonth() + 1).padStart(2, "0");
@@ -288,8 +350,11 @@
     });
     var distinctDays = {};
     recent.forEach(function (d) { distinctDays[d.date] = true; });
-    if (recent.length < 3 || Object.keys(distinctDays).length < 2) {
-      return { sufficient: false, recentCount: recent.length };
+    var distinctCount = Object.keys(distinctDays).length;
+    if (recent.length < 3 || distinctCount < 2) {
+      return { sufficient: false, recentCount: recent.length, distinctDays: distinctCount,
+        minDeposits: 3, minDays: 2,
+        totalDeposits: depositList(challenge).length };
     }
     var sum30 = recent.reduce(function (acc, d) { return acc + d.valueCents; }, 0);
     var perDay = sum30 / 30;
@@ -913,6 +978,21 @@
 
   /* ---------- backup ---------- */
 
+  /* Resumo para a confirmação de importação: quantos desafios, depósitos
+     e contas o backup (ou o estado atual) contém. */
+  function backupSummary(state) {
+    var challenges = (state && state.challenges) || [];
+    var deposits = 0;
+    challenges.forEach(function (ch) {
+      deposits += Object.keys(ch.deposits || {}).length;
+    });
+    return {
+      challenges: challenges.length,
+      deposits: deposits,
+      accounts: ((state && state.accounts) || []).length
+    };
+  }
+
   function serializeBackup(state, exportedAtISO) {
     return JSON.stringify({
       app: "cofre-317",
@@ -1041,6 +1121,11 @@
     formatBRL: formatBRL,
     parseMoneyToCents: parseMoneyToCents,
     formatDateBR: formatDateBR,
+    formatDateShortBR: formatDateShortBR,
+    maskMoneyInput: maskMoneyInput,
+    fortalezaTodayISO: fortalezaTodayISO,
+    licenseStatus: licenseStatus,
+    licenseTermLabel: licenseTermLabel,
     toISODate: toISODate,
     parseISODate: parseISODate,
     daysBetween: daysBetween,
@@ -1091,6 +1176,7 @@
     setPrimaryAccount: setPrimaryAccount,
     removeAccount: removeAccount,
     accountTotals: accountTotals,
+    backupSummary: backupSummary,
     serializeBackup: serializeBackup,
     parseBackup: parseBackup,
     initialState: initialState

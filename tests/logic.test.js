@@ -537,3 +537,65 @@ test("cores: backup guarda a cor; backup antigo assume o verde padrão", () => {
   raw.state.challenges[0].color = "#ABC";
   assert.equal(L.parseBackup(JSON.stringify(raw)).state.challenges[0].color, "#aabbcc");
 });
+
+test("v1.3.0: data curta, máscara de dinheiro e faixa de licença 30/7", () => {
+  assert.equal(L.formatDateShortBR("2026-12-28"), "28/12");
+  assert.equal(L.formatDateShortBR(""), "—");
+  assert.equal(L.maskMoneyInput(""), "");
+  assert.equal(L.maskMoneyInput("5"), "0,05");
+  assert.equal(L.maskMoneyInput("5000"), "50,00");
+  assert.equal(L.maskMoneyInput("R$ 1.234,56"), "1.234,56");
+  assert.equal(L.parseMoneyToCents(L.maskMoneyInput("123456")), 123456);
+  const today = "2026-12-28";
+  assert.equal(L.licenseStatus("2027-06-28", today).key, "ok");
+  assert.match(L.licenseStatus("2027-06-28", today).label, /Licença válida até 28\/06\/2027/);
+  assert.equal(L.licenseStatus("2027-01-27", today).key, "vencendo"); // 30 dias
+  assert.equal(L.licenseStatus("2027-01-28", today).key, "ok"); // 31 dias
+  assert.equal(L.licenseStatus("2027-01-04", today).key, "critica"); // 7 dias
+  assert.equal(L.licenseStatus("2026-12-28", today).key, "critica"); // hoje
+  assert.match(L.licenseStatus("2026-12-28", today).label, /vence hoje/);
+  assert.equal(L.licenseStatus("2026-12-27", today).key, "expirada");
+  assert.equal(L.licenseStatus(null, today).key, "desconhecida");
+  // prazo dinâmico: código curto não vira "36 meses"
+  const short = L.licenseTermLabel({ expiresAt: "2027-01-28", maxDevices: 2 });
+  assert.match(short, /válido até 28\/01\/2027/);
+  assert.doesNotMatch(short, /36 meses/);
+  assert.match(L.licenseTermLabel(null), /prazo do seu código/);
+  assert.match(L.fortalezaTodayISO(new Date("2026-12-29T02:30:00Z")), /^2026-12-2[89]$/);
+});
+
+test("v1.3.0: projeção explica mínimo; backup export/import local e antigo", () => {
+  const ch = L.defaultChallenge("2026-12-01");
+  const one = L.applyDeposit(ch, 0, { date: "2026-12-28", place: "Caixinha", note: "" });
+  const proj = L.projection(one, "2026-12-28");
+  assert.equal(proj.sufficient, false);
+  assert.equal(proj.minDeposits, 3);
+  assert.equal(proj.minDays, 2);
+  assert.equal(proj.recentCount, 1);
+  assert.equal(proj.totalDeposits, 1);
+
+  // roundtrip completo export -> import
+  let state = L.initialState("2026-12-01");
+  state.challenges[0] = one;
+  const added = L.addAccount([], { name: "Caixinha TESTE", bank: "Banco", type: "Caixinha", lastDigits: "1234", primary: true }, "conta-1");
+  state.accounts = added.accounts;
+  const json = L.serializeBackup(state, "2026-12-28T00:00:00.000Z");
+  const restored = L.parseBackup(json).state;
+  assert.deepEqual(L.backupSummary(restored), { challenges: 1, deposits: 1, accounts: 1 });
+  assert.equal(restored.challenges[0].deposits["0"].date, "2026-12-28");
+  assert.equal(restored.accounts[0].name, "Caixinha TESTE");
+
+  // backup antigo (sem contas/cor/ritmo) continua importando
+  const old = JSON.stringify({ app: "cofre-317", version: 1, state: {
+    activeId: "desafio-317",
+    challenges: [{ id: "desafio-317", name: "Desafio Cofre 317", firstCents: 10, stepCents: 40,
+      count: 317, deposits: { "0": { date: "2026-12-20", place: "Caixinha", note: "" } } }],
+    settings: {}
+  }});
+  const oldRestored = L.parseBackup(old).state;
+  assert.equal(oldRestored.accounts.length, 0);
+  assert.equal(oldRestored.challenges[0].color, L.DEFAULT_CHALLENGE_COLOR);
+  assert.equal(L.backupSummary(oldRestored).deposits, 1);
+  assert.throws(() => L.parseBackup("{quebrado"), /backup válido/);
+  assert.throws(() => L.parseBackup('{"app":"outro"}'), /não é um backup/);
+});
