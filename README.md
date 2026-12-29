@@ -118,6 +118,12 @@ testado em produção pelo Domingos em 26/12/2026.
   backup empilhados no mobile, importar por botão próprio (sem campo
   de arquivo nativo cortado) e selects com seta própria, espaço
   reservado e reticências reais.
+- **Ajuste fino (v1.3.5, 28/12/2026):** selects do Histórico com
+  opções curtas cabendo inteiras (“Todos” no mês, “Todos os lugares”
+  na coluna larga, Conta em largura total mostrando apelido + final,
+  ex. “TESTE · final 0000”), nome do desafio curto no seletor,
+  legenda da Tabela compacta (“R$ 0,10–25,40”) e blocos de ritmo
+  só com a altura do conteúdo.
 - **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
   ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
   apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como

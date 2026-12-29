@@ -995,3 +995,44 @@ html[data-theme="escuro"] select {
   .table-tools { grid-template-columns: minmax(0, 1fr) auto auto; }
   #view-historico .table-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ---------- v1.3.5: ajuste fino (prints 28/12) ---------- */
+/* Histórico: Mês curto + "Todos os lugares" inteiro na coluna larga;
+   Conta em largura total (apelido + final cabem sem reticências). */
+#view-historico .hist-tools {
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  gap: 8px;
+}
+#view-historico .hist-tools > div:first-child { grid-column: auto; }
+#view-historico .hist-tools > div:last-child { grid-column: 1 / -1; }
+#view-historico .hist-tools select {
+  padding-left: 10px; padding-right: 30px;
+  background-position: right 10px center;
+}
+@media (min-width: 700px) {
+  #view-historico .hist-tools {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+  }
+  #view-historico .hist-tools > div:last-child { grid-column: auto; }
+}
+
+/* Legenda da Tabela mais compacta: itens curtos, 2 linhas no mobile. */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 2px 10px;
+  margin: 4px 0 2px; font-size: .74rem; line-height: 1.35;
+  overflow: visible; white-space: normal;
+}
+.legend-item { flex: 0 0 auto; white-space: nowrap; overflow-wrap: normal; }
+.legend i { width: 9px; height: 9px; margin-right: 4px; border-radius: 3px; }
+
+/* Ritmo: blocos só com a altura do conteúdo, respiro enxuto. */
+.rhythm-card .info-block { height: auto; margin-top: 8px; padding: 10px 12px; }
+.rhythm-card .info-block h3 { margin-bottom: 6px; font-size: .95rem; }
+.rhythm-card .info-row { padding: 4px 0; }
+.rhythm-card .info-row:first-child { padding-top: 0; }
+.rhythm-card .info-row:last-child { padding-bottom: 0; }
+.rhythm-card .info-note { margin-top: 7px; }
+.rhythm-card .metric-grid { align-items: start; gap: 8px; margin-top: 8px; }
+.rhythm-card .metric-grid .stat {
+  height: auto; min-height: 0; padding: 9px 11px; justify-content: flex-start;
+}

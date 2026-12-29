@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.4";
+  var APP_VERSION = "1.3.5";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -222,8 +222,8 @@
   function accountLabel(account) {
     if (!account) return "";
     var label = account.name;
-    if (account.bank) label += " · " + account.bank;
     if (account.lastDigits) label += " · final " + account.lastDigits;
+    if (account.bank) label += " · " + account.bank;
     return label;
   }
   /* Nome da conta de um depósito: vínculo atual ou registro histórico. */
@@ -489,7 +489,7 @@
     return state.challenges.map(function (c) {
       var s = L.challengeStats(c);
       return '<option value="' + esc(c.id) + '"' + (c.id === selectedId ? " selected" : "") + ">" +
-        esc(c.name) + (c.archived ? " (arquivado)" : "") + " — " + pct(s.percent) + "</option>";
+        esc(L.shortLabel(c.name, 26)) + (c.archived ? " (arq.)" : "") + " · " + pct(s.percent) + "</option>";
     }).join("");
   }
 
@@ -703,7 +703,7 @@
 
     var legendHtml = bands.map(function (b) {
       return '<span class="legend-item"><i class="band-swatch band-' + b.index + '"></i>' +
-        esc(L.formatBRL(b.fromCents)) + " a " + esc(L.formatBRL(b.toCents)) + "</span>";
+        esc(L.bandLegendLabel(b)) + "</span>";
     }).join("");
 
     var selectionBarHtml = "";
@@ -1279,9 +1279,9 @@
 
     $("view-historico").innerHTML =
       '<div class="card"><h2>Histórico de depósitos</h2>' +
-      '<div class="table-tools">' +
+      '<div class="table-tools hist-tools">' +
       '<div><label for="hist-month">Mês</label><select id="hist-month">' +
-      '<option value="todos"' + (historyFilter.month === "todos" ? " selected" : "") + ">Todos os meses</option>" +
+      '<option value="todos"' + (historyFilter.month === "todos" ? " selected" : "") + ">Todos</option>" +
       months.map(function (m) {
         return '<option value="' + m + '"' + (historyFilter.month === m ? " selected" : "") + ">" +
           m.slice(5) + "/" + m.slice(0, 4) + "</option>";
@@ -1295,12 +1295,12 @@
       '<option value="todas"' + (historyFilter.account === "todas" ? " selected" : "") + ">Todas as contas</option>" +
       accounts().map(function (a) {
         return '<option value="' + esc(a.id) + '"' +
-          (historyFilter.account === a.id ? " selected" : "") + ">" + esc(accountLabel(a)) + "</option>";
+          (historyFilter.account === a.id ? " selected" : "") + ">" + esc(L.accountShortLabel(a)) + "</option>";
       }).join("") +
       snapshotNames.map(function (name) {
         var value = "nome:" + name;
         return '<option value="' + esc(value) + '"' +
-          (historyFilter.account === value ? " selected" : "") + ">" + esc(name) + " (registro anterior)</option>";
+          (historyFilter.account === value ? " selected" : "") + ">" + esc(L.shortLabel(name, 22)) + " (anterior)</option>";
       }).join("") +
       '<option value="sem-conta"' + (historyFilter.account === "sem-conta" ? " selected" : "") +
       ">Sem conta</option></select></div></div>" +

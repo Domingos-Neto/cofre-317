@@ -107,7 +107,7 @@ test("install: guarda shell novo ignorando cache HTTP e skipWaiting imediato", a
   w.fire("install", ev);
   await ev.done();
   assert.equal(w.calls.skipWaiting, 1);
-  const shell = w.stores.get("cofre-317-shell-v9");
+  const shell = w.stores.get("cofre-317-shell-v10");
   assert.ok(shell, "cache v5 criado");
   assert.equal(shell.get(BASE + "app.js"), "NOVO:app.js");
   assert.ok(w.calls.fetches.every((f) => f.cache === "reload"), "shell buscado com cache:reload");
@@ -117,7 +117,7 @@ test("activate: apaga caches antigos (v3/v4) e assume as páginas (claim)", asyn
   const w = makeWorld();
   const inst = lifecycleEvent(); w.fire("install", inst); await inst.done();
   const act = lifecycleEvent(); w.fire("activate", act); await act.done();
-  assert.deepEqual([...w.stores.keys()], ["cofre-317-shell-v9"]);
+  assert.deepEqual([...w.stores.keys()], ["cofre-317-shell-v10"]);
   assert.equal(w.calls.claim, 1);
 });
 

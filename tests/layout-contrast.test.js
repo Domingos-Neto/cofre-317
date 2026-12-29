@@ -93,6 +93,6 @@ test("v1.3.4 overflow: modelo das grades em 360/412/540px", () => {
 });
 
 test("v1.3.4: versão e cache novos", () => {
-  assert.match(app, /APP_VERSION = "1\.3\.4"/);
-  assert.match(sw, /cofre-317-shell-v9/);
+  assert.match(app, /APP_VERSION = "1\.3\.5"/);
+  assert.match(sw, /cofre-317-shell-v10/);
 });

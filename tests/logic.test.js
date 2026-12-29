@@ -637,3 +637,14 @@ test("v1.3.3: projeção com 6 depósitos hoje explica que falta outro dia", () 
   assert.equal(proj.missingDays, 1);
   assert.deepEqual(proj.recentDates, ["2026-12-28"]);
 });
+
+test("v1.3.5: rótulos curtos — conta apelido+final, desafio e legenda", () => {
+  assert.equal(L.accountShortLabel({ name: "TESTE", bank: "Banco fictício", lastDigits: "0000" }),
+    "TESTE · final 0000");
+  assert.equal(L.accountShortLabel({ name: "Caixinha da viagem", lastDigits: "" }),
+    "Caixinha da viagem");
+  assert.equal(L.shortLabel("Cofre 317", 26), "Cofre 317");
+  assert.equal(L.shortLabel("Um desafio com nome bem comprido demais", 26).length, 26);
+  assert.match(L.shortLabel("Um desafio com nome bem comprido demais", 26), /…$/);
+  assert.equal(L.bandLegendLabel({ fromCents: 10, toCents: 2540 }), "R$ 0,10–25,40");
+});

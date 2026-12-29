@@ -10,7 +10,7 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const sw = fs.readFileSync(path.join(root, "sw.js"), "utf8");
 
 test("v1.3.2: ritmo em blocos rotulados, sem os parágrafos longos antigos", () => {
-  assert.match(app, /APP_VERSION = "1\.3\.4"/);
+  assert.match(app, /APP_VERSION = "1\.3\.5"/);
   for (const label of [
     "Seu ritmo de economia",
     "Para terminar em 1 ano",
@@ -35,7 +35,7 @@ test("v1.3.2: conquistas em grade 2 colunas com estado claro", () => {
 });
 
 test("v1.3.2: cache novo mantendo atualização automática", () => {
-  assert.match(sw, /cofre-317-shell-v9/);
+  assert.match(sw, /cofre-317-shell-v10/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
 });
@@ -66,4 +66,18 @@ test("v1.3.3 prints: botões e selects sem texto cortado", () => {
   assert.match(app, /Compartilhar progresso/);
   assert.match(app, /Todos os lugares/);
   assert.match(app, /Todas as contas/);
+});
+
+test("v1.3.5: selects do Histórico curtos e legenda/ritmo compactos", () => {
+  assert.match(app, /hist-tools/);
+  assert.match(app, />Todos<\/option>/);
+  assert.match(app, /Todos os lugares/);
+  assert.match(app, /accountShortLabel\(a\)/);
+  assert.match(app, /shortLabel\(c\.name, 26\)/);
+  assert.match(app, /bandLegendLabel\(b\)/);
+  assert.match(css, /#view-historico \.hist-tools \{[^}]*\.82fr\) minmax\(0, 1\.18fr\)/s);
+  assert.match(css, /#view-historico \.hist-tools > div:last-child \{ grid-column: 1 \/ -1; \}/);
+  assert.match(css, /\.legend \{[^}]*font-size: \.74rem/s);
+  assert.match(css, /\.rhythm-card \.info-block \{ height: auto; margin-top: 8px; padding: 10px 12px; \}/);
+  assert.match(css, /\.rhythm-card \.metric-grid \.stat \{[^}]*height: auto; min-height: 0;/s);
 });

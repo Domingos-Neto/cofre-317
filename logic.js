@@ -297,6 +297,31 @@
     return bands;
   }
 
+  /* Rótulos curtos para selects/legenda (v1.3.5): texto inteiro na
+     tela, sem reticências agressivas cortando o essencial. */
+  function shortLabel(text, maxChars) {
+    var s = String(text == null ? "" : text).trim();
+    var max = Math.max(4, maxChars || 24);
+    if (s.length <= max) return s;
+    return s.slice(0, max - 1).replace(/\s+$/, "") + "…";
+  }
+
+  /* Conta no select: apelido + final prioritários; banco fica fora
+     (aparece em Ajustes), para "TESTE · final 0000" caber inteiro. */
+  function accountShortLabel(account) {
+    if (!account) return "";
+    var label = shortLabel(account.name || "Conta", 22);
+    if (account.lastDigits) label += " · final " + account.lastDigits;
+    return label;
+  }
+
+  /* Legenda da Tabela compacta: "R$ 0,10–25,40" (sem repetir R$). */
+  function bandLegendLabel(band) {
+    if (!band) return "";
+    return formatBRL(band.fromCents) + "–" +
+      formatBRL(band.toCents).replace(/^R\$\s*/, "");
+  }
+
   function bandIndexFor(bands, valueCents) {
     for (var i = 0; i < bands.length; i++) {
       if (valueCents >= bands[i].fromCents && valueCents <= bands[i].toCents) return i;
@@ -1190,6 +1215,9 @@
     removeDeposit: removeDeposit,
     pendingSquares: pendingSquares,
     valueBands: valueBands,
+    shortLabel: shortLabel,
+    accountShortLabel: accountShortLabel,
+    bandLegendLabel: bandLegendLabel,
     bandIndexFor: bandIndexFor,
     matchesValueSearch: matchesValueSearch,
     paceNeeded: paceNeeded,
