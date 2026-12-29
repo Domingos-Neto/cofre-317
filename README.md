@@ -95,6 +95,12 @@ testado em produção pelo Domingos em 26/12/2026.
   (exemplo rotulado na criação), máscara de dinheiro, importação de backup
   com botão de arquivo claro e confirmação detalhada, e faixa de licença
   no topo com validade e avisos a 30/7 dias (padrão Farmácia).
+- **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
+  ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
+  apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como
+  reserva offline) e a página recarrega uma única vez ao trocar o
+  controlador — quem estava numa versão antiga recebe a nova ao reabrir
+  ou recarregar, sem perder os dados do IndexedDB.
 
 ## Estrutura de arquivos
 

@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.0";
+  var APP_VERSION = "1.3.1";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -2058,9 +2058,15 @@
 
   var waitingWorker = null;
   var reloadingForUpdate = false;
+  /* Só recarrega se já havia um SW controlando: na primeira instalação
+     o claim não é atualização e recarregar seria à toa. A flag garante
+     um único reload por carregamento — sem loop. */
+  var hadController = !!("serviceWorker" in navigator && navigator.serviceWorker.controller);
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("sw.js").then(function (reg) {
+    /* updateViaCache "none": a checagem do sw.js nunca usa o cache HTTP,
+       então versão nova é detectada ao reabrir/recarregar. */
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
       function track(worker) {
         if (!worker) return;
         worker.addEventListener("statechange", function () {
@@ -2071,13 +2077,21 @@
         });
       }
       if (reg.waiting && navigator.serviceWorker.controller) {
+        /* SW novo preso em "waiting" (versões antigas): aplica já,
+           sem esperar fechar todas as abas. */
         waitingWorker = reg.waiting;
-        $("update-bar").hidden = false;
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
       }
       reg.addEventListener("updatefound", function () { track(reg.installing); });
+      /* Procura atualização agora e ao voltar para o app. */
+      function checkForUpdate() { reg.update().catch(function () { /* offline: tenta depois */ }); }
+      checkForUpdate();
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") checkForUpdate();
+      });
     }).catch(function () { /* sem service worker, o app ainda funciona online */ });
     navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (reloadingForUpdate) return;
+      if (!hadController || reloadingForUpdate) return;
       reloadingForUpdate = true;
       window.location.reload(); /* dados ficam no IndexedDB, nada se perde */
     });
