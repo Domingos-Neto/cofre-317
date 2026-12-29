@@ -93,6 +93,47 @@ test("v1.3.4 overflow: modelo das grades em 360/412/540px", () => {
 });
 
 test("v1.3.4: versão e cache novos", () => {
-  assert.match(app, /APP_VERSION = "1\.3\.5"/);
-  assert.match(sw, /cofre-317-shell-v10/);
+  assert.match(app, /APP_VERSION = "1\.3\.6"/);
+  assert.match(sw, /cofre-317-shell-v11/);
+});
+
+test("v1.3.6 contraste: hero legível em qualquer cor (print tema claro)", () => {
+  // Paleta + extremos + amostragem ampla de matizes/saturações.
+  const sampled = [];
+  for (let r = 0; r <= 255; r += 51)
+    for (let g = 0; g <= 255; g += 51)
+      for (let b = 0; b <= 255; b += 51)
+        sampled.push("#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join(""));
+  for (const color of COLORS.concat(sampled)) {
+    const hero = L.challengeHeroColors(color);
+    assert.equal(hero.stops.length, 4, color);
+    for (const stop of hero.stops) {
+      assert.ok(L.contrastRatio(hero.text, stop) >= 4.5,
+        color + " hero " + hero.text + " sobre " + stop);
+    }
+    // Texto sobre a cor sólida (botão principal, chip, quadradinho).
+    assert.ok(L.contrastRatio(L.contrastTextColor(color), color) >= 4.5,
+      color + " texto sólido");
+    for (const amount of [0.30, 0.15, 0, -0.16, -0.32]) {
+      const band = L.mixColor(color, amount);
+      assert.ok(L.contrastRatio(L.contrastTextColor(band), band) >= 4.5,
+        color + " faixa " + amount);
+    }
+  }
+  // Botão dourado do hero: texto escuro sobre todo o gradiente dourado.
+  for (const bg of ["#f6d67c", "#e9b93c", "#c9971c"]) {
+    assert.ok(L.contrastRatio("#3a2a00", bg) >= 4.5, "dourado " + bg);
+  }
+  // A regra do hero vem DEPOIS da regra genérica de cartão e manda
+  // na cor de título, valor, percentual e subtítulo.
+  const generic = css.indexOf(".card, .info-block, .stat, .table-status");
+  const heroRule = css.indexOf(".card.hero {");
+  assert.ok(generic !== -1 && heroRule > generic, "ordem das regras");
+  assert.match(css, /\.card\.hero \{[^}]*color: var\(--hero-text\);/s);
+  assert.match(css, /\.card\.hero \.challenge-name,[^}]*\.card\.hero \.muted \{ color: var\(--hero-text\); opacity: 1; \}/s);
+  assert.match(css, /\.btn-primary \{ background: var\(--challenge\); color: var\(--challenge-text\); \}/);
+  assert.match(css, /\.square\.done\.band-4 \{ background: var\(--challenge-band-4\); \}/);
+  assert.match(app, /challengeHeroColors\(color\)/);
+  assert.match(app, /class="hero-percent"/);
+  assert.match(app, /hero\.stops\[0\]/); // prévia usa o mesmo gradiente
 });

@@ -506,8 +506,8 @@ test("cores: paleta ampla, normalização e contraste do texto", () => {
   assert.equal(L.normalizeColor(null), "#0b5d3b");
   assert.equal(L.contrastTextColor("#0b5d3b"), "#ffffff"); // verde escuro: texto branco
   assert.equal(L.contrastTextColor("#145da0"), "#ffffff");
-  assert.equal(L.contrastTextColor("#f2cd63"), "#17211a"); // amarelo claro: texto escuro
-  assert.equal(L.contrastTextColor("#ffffff"), "#17211a");
+  assert.equal(L.contrastTextColor("#f2cd63"), "#000000"); // amarelo claro: texto escuro
+  assert.equal(L.contrastTextColor("#ffffff"), "#000000");
   assert.equal(L.contrastTextColor("#000000"), "#ffffff");
   // clarear/escurecer mantém formato e direção
   assert.equal(L.mixColor("#0b5d3b", 1), "#ffffff");

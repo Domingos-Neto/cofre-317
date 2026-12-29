@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var L = window.CofreLogic;
-  var APP_VERSION = "1.3.5";
+  var APP_VERSION = "1.3.6";
   var PRODUCT = "cofre-317";
 
   /* ---------------- licença (mesmo contrato dos outros produtos) ---------------- */
@@ -384,6 +384,13 @@
     root.setProperty("--challenge-accent", L.challengeAccentColor(color, dark));
     root.setProperty("--challenge-soft", L.challengeSoftColor(color, dark));
     root.setProperty("--challenge-text", L.contrastTextColor(color));
+    var hero = L.challengeHeroColors(color);
+    hero.stops.forEach(function (stop, i) {
+      root.setProperty("--hero-" + i, stop);
+    });
+    root.setProperty("--hero-text", hero.text);
+    root.setProperty("--hero-outline-bg",
+      hero.text === "#ffffff" ? "rgba(0, 0, 0, .18)" : "rgba(255, 255, 255, .22)");
     root.setProperty("--challenge-band-0", L.mixColor(color, 0.30));
     root.setProperty("--challenge-band-1", L.mixColor(color, 0.15));
     root.setProperty("--challenge-band-2", color);
@@ -622,7 +629,7 @@
       '<div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
       Math.round(stats.percent) + '" aria-label="Progresso do desafio"><div style="width:' +
       Math.min(100, stats.percent).toFixed(1) + '%"></div></div>' +
-      "<div><strong>" + pct(stats.percent) + "</strong> · " + stats.doneCount + " de " + ch.count +
+      '<div class="hero-percent"><strong>' + pct(stats.percent) + "</strong> · " + stats.doneCount + " de " + ch.count +
       " quadradinhos pintados</div>" +
       '<div class="actions">' +
       '<button type="button" class="btn btn-gold" id="home-save-today">' + info.saveLabel + "</button>" +
@@ -1388,6 +1395,7 @@
     function updateColorPreview() {
       var color = currentColor();
       var textColor = L.contrastTextColor(color);
+      var hero = L.challengeHeroColors(color);
       document.querySelectorAll("[data-color]").forEach(function (btn) {
         btn.setAttribute("aria-pressed", btn.dataset.color === color ? "true" : "false");
       });
@@ -1402,7 +1410,8 @@
       }).join("");
       $("ch-color-preview").innerHTML =
         '<div class="preview-hero" style="background:linear-gradient(150deg,' +
-        L.mixColor(color, -0.28) + "," + color + ");color:" + textColor + '">' +
+        hero.stops[0] + "," + hero.stops[1] + " 40%," + hero.stops[2] + " 78%," +
+        hero.stops[3] + ");color:" + hero.text + '">' +
         "<strong>" + esc($("ch-name").value.trim() || "Seu desafio") + "</strong>" +
         '<div class="preview-progress"><div style="width:' + previewPercent.toFixed(1) + '%;background:' +
         L.mixColor(color, 0.55) + '"></div></div>' +

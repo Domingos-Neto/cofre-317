@@ -23,6 +23,8 @@
   --challenge-light: #2e9e68;
   --challenge-soft: #e3f2e9;
   --challenge-text: #ffffff;
+  --hero-0: #052e1e; --hero-1: #07402a; --hero-2: #0b5d3b; --hero-3: #12805a;
+  --hero-text: #ffffff; --hero-outline-bg: rgba(0, 0, 0, .18);
   --challenge-band-0: #2e9e68;
   --challenge-band-1: #12805a;
   --challenge-band-2: #0b5d3b;
@@ -1036,3 +1038,38 @@ html[data-theme="escuro"] select {
 .rhythm-card .metric-grid .stat {
   height: auto; min-height: 0; padding: 9px 11px; justify-content: flex-start;
 }
+
+/* ---------- v1.3.6: contraste do cartão principal (hero) ----------
+   A regra genérica ".card { color: var(--text) }" da v1.3.4 vinha
+   depois de ".hero" com a mesma especificidade e sobrescrevia a cor:
+   no tema claro, título/valor/percentual ficavam escuros sobre o
+   gradiente escuro (só o subtítulo .muted, mais específico, ficava
+   branco). Aqui o hero volta a mandar na própria cor, com texto e
+   pontos do gradiente calculados para contraste >= 5,0 em qualquer
+   cor de desafio e nos dois temas (logic.js: challengeHeroColors). */
+.card.hero {
+  background: linear-gradient(150deg, var(--hero-0), var(--hero-1) 40%, var(--hero-2) 78%, var(--hero-3));
+  color: var(--hero-text);
+}
+.card.hero .challenge-name,
+.card.hero .hero-total,
+.card.hero .hero-percent,
+.card.hero .muted { color: var(--hero-text); opacity: 1; }
+.card.hero::before, .card.hero::after {
+  background: radial-gradient(circle, rgba(233, 185, 60, .16), rgba(233, 185, 60, 0) 70%);
+}
+.card.hero .btn-hero-outline {
+  background: var(--hero-outline-bg); color: var(--hero-text);
+  border-color: color-mix(in srgb, var(--hero-text) 70%, transparent);
+}
+/* Botão principal e quadradinhos pintados: cor sólida do desafio com
+   texto branco/preto garantido >= 4,5 (gradiente clareava/escurecia
+   uma ponta além do contraste calculado sobre a cor base). */
+.btn-primary { background: var(--challenge); color: var(--challenge-text); }
+.square.done.band-0 { background: var(--challenge-band-0); }
+.square.done.band-1 { background: var(--challenge-band-1); }
+.square.done.band-2 { background: var(--challenge-band-2); }
+.square.done.band-3 { background: var(--challenge-band-3); }
+.square.done.band-4 { background: var(--challenge-band-4); }
+.square.done small { opacity: 1; }
+.preview-hero span { opacity: 1; }

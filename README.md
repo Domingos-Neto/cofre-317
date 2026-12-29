@@ -124,6 +124,11 @@ testado em produção pelo Domingos em 26/12/2026.
   ex. “TESTE · final 0000”), nome do desafio curto no seletor,
   legenda da Tabela compacta (“R$ 0,10–25,40”) e blocos de ritmo
   só com a altura do conteúdo.
+- **Contraste do cartão principal (v1.3.6, 28/12/2026):** título,
+  valor, percentual e subtítulo do hero legíveis nos dois temas para
+  qualquer cor de desafio (texto e gradiente calculados para
+  contraste ≥ 5,0 em todos os pontos); botão principal e
+  quadradinhos pintados em cor sólida com texto garantido ≥ 4,5.
 - **Atualização automática (v1.3.1, 28/12/2026):** o service worker novo
   ativa sem esperar fechar as abas (`skipWaiting` + `clients.claim`),
   apaga caches antigos, busca HTML/JS/CSS na rede primeiro (cache só como

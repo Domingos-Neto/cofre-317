@@ -740,12 +740,42 @@
     return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
   }
 
-  /* Texto legível sobre a cor: branco ou quase-preto, o de maior contraste. */
+  /* Texto legível sobre a cor: branco ou preto, o de maior contraste.
+     Preto puro (não quase-preto) garante >= 4,5 para QUALQUER fundo:
+     o pior caso dos dois é sqrt(21) ~= 4,58. */
   function contrastTextColor(hex) {
     var lum = relativeLuminance(hex);
     var contrastWhite = 1.05 / (lum + 0.05);
     var contrastDark = (lum + 0.05) / 0.05;
-    return contrastWhite >= contrastDark ? "#ffffff" : "#17211a";
+    return contrastWhite >= contrastDark ? "#ffffff" : "#000000";
+  }
+
+  /* Gradiente do cartão principal (hero) com contraste garantido
+     (v1.3.6): o texto é escolhido e os pontos do gradiente são
+     escurecidos (texto branco) ou clareados (texto preto) o mínimo
+     necessário para o contraste ficar >= 5,0 em TODOS os pontos —
+     margem acima dos 4,5 para o brilho decorativo e a opacidade.
+     Antes o texto era calculado só sobre a cor base e uma regra
+     genérica de cartão ainda o sobrescrevia no tema claro: título,
+     valor e percentual ficavam escuros sobre o fundo escuro. */
+  function challengeHeroColors(hex) {
+    var amounts = [-0.45, -0.28, 0, 0.25];
+    var best = null;
+    ["#ffffff", "#000000"].forEach(function (text) {
+      var direction = text === "#ffffff" ? -1 : 1;
+      for (var step = 0; step <= 17; step++) {
+        var shift = direction * step * 0.05;
+        var stops = amounts.map(function (a) { return mixColor(hex, a + shift); });
+        var min = Math.min.apply(null, stops.map(function (stop) {
+          return contrastRatio(text, stop);
+        }));
+        if (min >= 5.0) {
+          if (!best || step < best.step) best = { stops: stops, text: text, step: step };
+          break;
+        }
+      }
+    });
+    return { stops: best.stops, text: best.text };
   }
 
   /* Razão de contraste WCAG entre duas cores (1 a 21). */
@@ -1240,6 +1270,7 @@
     contrastRatio: contrastRatio,
     challengeSoftColor: challengeSoftColor,
     challengeAccentColor: challengeAccentColor,
+    challengeHeroColors: challengeHeroColors,
     normalizeRhythm: normalizeRhythm,
     periodStartISO: periodStartISO,
     addMonthsISO: addMonthsISO,

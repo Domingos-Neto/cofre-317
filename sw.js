@@ -5,14 +5,14 @@
    de licenças nem qualquer outro domínio. Os dados do usuário ficam no
    IndexedDB e não são tocados por atualizações.
 
-   Atualização (v1.3.1, mantida até a v1.3.5): o SW novo NÃO espera as abas fecharem —
+   Atualização (v1.3.1, mantida até a v1.3.6): o SW novo NÃO espera as abas fecharem —
    skipWaiting na instalação + clients.claim na ativação, e a página
    recarrega uma única vez ao trocar o controlador. HTML/JS/CSS são
    network-first (revalidando), então versão nova chega ao reabrir ou
    recarregar; o cache é só a reserva offline. Ao publicar versão nova,
    aumente o número da versão do cache. */
 
-const CACHE_NAME = "cofre-317-shell-v10";
+const CACHE_NAME = "cofre-317-shell-v11";
 const SHELL = [
   "./",
   "index.html",
